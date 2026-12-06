@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+*.tmp
+*.ipk
+!dist/.gitkeep
+dist/
+saimo-tv.js
+versao_atual.txt
+.DS_Store
+Thumbs.db
