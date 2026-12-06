@@ -4,7 +4,8 @@ __pycache__/
 *.ipk
 !dist/.gitkeep
 dist/
-saimo-tv.js
+/saimo-tv.js
+!ota/saimo-tv.js
 versao_atual.txt
 .DS_Store
 Thumbs.db
