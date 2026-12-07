@@ -1,12 +1,12 @@
 {
   "version": "3.5.10",
-  "build": 1,
-  "tag": "v3.5.10-b1",
+  "build": 2,
+  "tag": "v3.5.10-b2",
   "file": "saimo-tv.js",
-  "sha256": "168ab24ad1bfdfe434243cefc858f4a52fec5ba46fd9e11525ab0829ae79fb01",
-  "size": 1320214,
+  "sha256": "4f805ce462e366e7a6a74bc9531e98be54225a6676df052d50e59048bb182631",
+  "size": 1321628,
   "officialSha256": "6e3edfeda4993d9d183bdb1c068a0b343fd93283162cdc39998c136a4f016604",
-  "updatedAt": "2026-12-07T06:00:58Z",
+  "updatedAt": "2026-12-07T15:24:35Z",
   "repo": "alex000111/saimo-tv-lg2017-ota",
   "notes": "## Saimo TV 3.5.10\n\n**Celular**\n- **Janelinha (picture-in-picture)** em filmes, séries e ao vivo: botão Janelinha no player, e o vídeo vira janelinha sozinho ao sair do app com ele tocando. Na janelinha: tocar/pausar; fechar no X encerra o player (o ponto do filme fica guardado).\n\n**Roku**\n- Ao vivo mostra a fonte que está tocando de verdade (\"Fonte 3 de 5\") e, no painel de fontes, a atual aparece como **Em uso**, como no TV Box. Fontes que o aparelho não consegue tocar ganham o aviso \"não toca neste aparelho\".\n- Junta as correções já entregues na 3.5.9: filmes voltam a abrir, busca, add-ons de esportes, guia no canal atual, ao vivo testando todas as fontes, Continuar assistindo com o último visto primeiro e fundo preto atrás do vídeo."
 }
