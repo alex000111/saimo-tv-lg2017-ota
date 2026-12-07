@@ -2,8 +2,8 @@ name: Auto-Update Saimo TV LG 2017 (OTA)
 
 on:
   schedule:
-    # Verifica novas versões oficiais do Saimo TV a cada 6 horas
-    - cron: '0 */6 * * *'
+    # Verifica novas versões oficiais do Saimo TV a cada 2 horas
+    - cron: '0 */2 * * *'
   workflow_dispatch:
     inputs:
       force_rebuild:
