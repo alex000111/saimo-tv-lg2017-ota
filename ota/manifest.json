@@ -1,12 +1,12 @@
 {
-  "version": "3.5.9",
+  "version": "3.5.10",
   "build": 1,
-  "tag": "v3.5.9-b1",
+  "tag": "v3.5.10-b1",
   "file": "saimo-tv.js",
-  "sha256": "b6cbb4f195b4db58632a9ca00b0faca8124423a63a6adf737ab7f8f3f402b8cd",
-  "size": 1340191,
-  "officialSha256": "4d12b3f4afd5870c470cc4eebdede4763b39052707d53399975578f97c33940a",
-  "updatedAt": "2026-12-06T19:02:55Z",
+  "sha256": "168ab24ad1bfdfe434243cefc858f4a52fec5ba46fd9e11525ab0829ae79fb01",
+  "size": 1320214,
+  "officialSha256": "6e3edfeda4993d9d183bdb1c068a0b343fd93283162cdc39998c136a4f016604",
+  "updatedAt": "2026-12-07T06:00:58Z",
   "repo": "alex000111/saimo-tv-lg2017-ota",
-  "notes": "## Saimo TV 3.5.9 — Roku igual ao TV Box\n\n- **Pular abertura de verdade** (TheIntroDB, igual ao TV Box) e \"Pular abertura sozinho\" funcionando.\n- **Próximo episódio** nos créditos, com contagem, passando de temporada; \"Ainda está assistindo?\" depois de 3 seguidos.\n- **\"Continuar de onde parou?\"** ao abrir um título já começado; segurar ◀ ▶ avança mais rápido; vídeo que não abre oferece tentar de novo.\n- **Saimo Connect** no filme e na série: fontes, áudio/legenda e lista de episódios no celular.\n- **Busca** com atores e diretores (e os filmes de cada um no acervo) e buscas recentes. **Parecidos** na ficha do filme.\n- **Guia** com lembretes (\"avise quando começar\").\n- **Ao vivo:** menu do canal com Qualidade, Celular e Início; canal fora do ar oferece canais parecidos.\n- **Eventos** de amanhã e próximos dias, atualizando sozinhos. **Rádios** ouvidas recentemente; ▲▼ trocam a estação.\n- **Ajustes:** timer de sono do app inteiro (com aviso), economizar internet, procurar atualização e \"O que mostrar\" (categorias do On Demand e a aba Eventos).\n- Correções: a tecla * não abre mais o menu da Roku; Eventos não fecha o app ao abrir."
+  "notes": "## Saimo TV 3.5.10\n\n**Celular**\n- **Janelinha (picture-in-picture)** em filmes, séries e ao vivo: botão Janelinha no player, e o vídeo vira janelinha sozinho ao sair do app com ele tocando. Na janelinha: tocar/pausar; fechar no X encerra o player (o ponto do filme fica guardado).\n\n**Roku**\n- Ao vivo mostra a fonte que está tocando de verdade (\"Fonte 3 de 5\") e, no painel de fontes, a atual aparece como **Em uso**, como no TV Box. Fontes que o aparelho não consegue tocar ganham o aviso \"não toca neste aparelho\".\n- Junta as correções já entregues na 3.5.9: filmes voltam a abrir, busca, add-ons de esportes, guia no canal atual, ao vivo testando todas as fontes, Continuar assistindo com o último visto primeiro e fundo preto atrás do vídeo."
 }
