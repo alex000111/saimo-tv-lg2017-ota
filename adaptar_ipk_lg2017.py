@@ -209,6 +209,28 @@ function __initSaimoConnectLG() {{
   }};
   setTimeout(function() {{ window.__saimoCheckUpdates(); }}, 9000);
 
+  /* LG QuickStart+ wakeup check: re-check OTA when TV wakes from standby */
+  var lastWakeCheck = Date.now();
+  function onTvResumeCheckOta() {{
+    var now = Date.now();
+    if (now - lastWakeCheck < 5 * 60 * 1000) return;
+    lastWakeCheck = now;
+    if (window.__SAIMO_OTA_CONFIG__ && window.__saimoCheckUpdates) {{
+      window.__saimoCheckUpdates(function(ui) {{
+        if (ui && ui.hasUpdate && typeof window.__saimoOpenOtaPrompt === "function") {{
+          var scr = ({S} && {S}.currentScreen) || "home";
+          if (scr !== "player" && scr !== "live") {{
+            window.__saimoOpenOtaPrompt(ui.latest);
+          }}
+        }}
+      }});
+    }}
+  }}
+  document.addEventListener("visibilitychange", function() {{
+    if (document.visibilityState === "visible") onTvResumeCheckOta();
+  }});
+  document.addEventListener("webOSRelaunch", onTvResumeCheckOta);
+
   var ws = null;
   var lastCmdHash = "";
   var lastCmdTime = 0;
@@ -1200,6 +1222,40 @@ def patch_js_code(code, polyfill_header, app_version="3.5.6", ota_build=1):
         )
     assert n_upd == 1, "Falha ao adicionar verificador de atualizações em Ajustes!"
     print("[OK] Seletor Dublado/Legendado + Verificador de Atualizações adicionados em Ajustes.")
+
+    # 8b. Upgrade official Saimo update modal (wc) to trigger 1-click OTA reload instead of telling user to download manually!
+    wc_modal_pat = (
+        r'([a-zA-Z0-9_$]+)\|\|\(\1=new ([a-zA-Z0-9_$]+)\(\),document\.body\.appendChild\(\1\.getElement\(\)\)\);'
+        r'e=[a-zA-Z0-9_$]+\.isTizen\?"saimo-tv\.com\.br/samsung":"saimo-tv\.com\.br/lg";'
+        r'\1\.abrir\("Saimo TV "\.concat\(r," dispon\\xEDvel \(voc\\xEA tem a [^"]+\)\. Para atualizar, baixe em "\)\.concat\(e,"[^"]+"\),'
+        r'\[\{rotulo:"Entendi",marcada:!0,aoEscolher:function aoEscolher\(\)\{\}\},'
+        r'\{rotulo:"Não avisar desta versão",marcada:!1,aoEscolher:function aoEscolher\(\)\{try\{localStorage\.setItem\(([a-zA-Z0-9_$]+),r\);\}catch\(t\)\{\}\}\}\]\);'
+    )
+    code, n_wc = re.subn(
+        wc_modal_pat,
+        lambda m: (
+            f'var _openOtaModal=function(_ver){{'
+            f'{m.group(1)}||({m.group(1)}=new {m.group(2)}(),document.body.appendChild({m.group(1)}.getElement()));'
+            f'{m.group(1)}.abrir("Saimo TV v"+_ver+" pronto para atualizar automaticamente (OTA)! Seus favoritos, listas e perfis continuam salvos.",['
+            f'{{rotulo:"Atualizar agora (OTA)",marcada:!0,aoEscolher:function(){{try{{window.location.reload();}}catch(_e){{}}}}}},'
+            f'{{rotulo:"Depois",marcada:!1,aoEscolher:function(){{}}}},'
+            f'{{rotulo:"Não avisar desta versão",marcada:!1,aoEscolher:function(){{try{{localStorage.setItem({m.group(3)},_ver);}}catch(_e){{}}}}}}'
+            f']);}};'
+            f'window.__saimoOpenOtaPrompt=_openOtaModal;'
+            f'if(window.__SAIMO_OTA_CONFIG__){{'
+            f'if(window.__saimoCheckUpdates){{window.__saimoCheckUpdates(function(_ui){{if(_ui&&_ui.hasUpdate)_openOtaModal(_ui.latest);}});}}'
+            f'}}else{{'
+            f'{m.group(1)}||({m.group(1)}=new {m.group(2)}(),document.body.appendChild({m.group(1)}.getElement()));'
+            f'{m.group(1)}.abrir("Saimo TV "+r+" disponível (você tem a {app_version}). Para atualizar, execute Atualizar_SaimoTV_LG2017.bat no PC.",['
+            f'{{rotulo:"Entendi",marcada:!0,aoEscolher:function(){{}}}},'
+            f'{{rotulo:"Não avisar desta versão",marcada:!1,aoEscolher:function(){{try{{localStorage.setItem({m.group(3)},r);}}catch(_e){{}}}}}}'
+            f']);}}'
+        ),
+        code,
+        count=1
+    )
+    if n_wc == 1:
+        print("[OK] Modal oficial de atualização convertido para 1 clique OTA ('Atualizar agora (OTA)').")
 
     # 9. Preload fichas.txt on boot + Continuar assistindo posters (saved poster + fichas + TMDB fallback)
     code, n_boot = re.subn(

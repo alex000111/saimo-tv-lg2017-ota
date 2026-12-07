@@ -190,7 +190,7 @@
 
     appendScript(
       url,
-      9000,
+      15000,
       function () {
         // Script downloaded and executed. Verify __saimoTVIniciado within 2.5s!
         var checks = 0;
@@ -271,7 +271,7 @@
   function discoverRemoteManifest() {
     var ts = Date.now();
     // 1. Try GitHub Pages (0 cache delay)
-    xhrGetJson(CONFIG.pagesBase + "/manifest.json?t=" + ts, 2600, function (err1, data1) {
+    xhrGetJson(CONFIG.pagesBase + "/manifest.json?t=" + ts, 4000, function (err1, data1) {
       if (!err1 && data1 && data1.version && data1.tag) {
         handleManifestResult({
           version: String(data1.version),
@@ -283,7 +283,7 @@
       }
 
       // 2. Fallback: GitHub API Releases Latest (Sectigo CA - trusted on all 2017 LG TVs!)
-      xhrGetJson(CONFIG.apiLatest, 2600, function (err2, data2) {
+      xhrGetJson(CONFIG.apiLatest, 4000, function (err2, data2) {
         if (!err2 && data2 && data2.tag_name) {
           var parsed = parseTag(data2.tag_name);
           if (parsed) {
@@ -298,7 +298,7 @@
         }
 
         // 3. Fallback: jsDelivr @main manifest (Sectigo CA - no GitHub API rate limit!)
-        xhrGetJson(CONFIG.jsdelivrMainManifest, 2600, function (err3, data3) {
+        xhrGetJson(CONFIG.jsdelivrMainManifest, 4000, function (err3, data3) {
           if (!err3 && data3 && data3.version && data3.tag) {
             handleManifestResult({
               version: String(data3.version),
