@@ -19,11 +19,15 @@ on:
       - 'ota_loader_template.js'
       - 'saimo_service.js'
       - 'build_ota.py'
+      - 'auto_heal_ota.py'
+      - 'tests/verify_ota_build.js'
 
 permissions:
   contents: write
   pages: write
   id-token: write
+  models: read
+  issues: write
 
 concurrency:
   group: saimo-ota-deploy
@@ -35,24 +39,29 @@ jobs:
     outputs:
       updated: ${{ steps.build.outputs.updated }}
       tag: ${{ steps.build.outputs.tag }}
+      healed: ${{ steps.build.outputs.healed }}
+      degraded: ${{ steps.build.outputs.degraded }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - name: Setup Python & Node.js
-        uses: actions/setup-python@v5
+      - name: Setup Python
+        uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
       - name: Setup Node.js (Quality Gate)
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: '20'
+          node-version: '22'
 
-      - name: Check Saimo TV official release & build OTA
+      - name: Check Saimo TV official release & build OTA (Auto-Healing 3 camadas)
         id: build
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           OWNER="${GITHUB_REPOSITORY%%/*}"
           REPO="${GITHUB_REPOSITORY#*/}"
@@ -62,16 +71,37 @@ jobs:
           elif [ "${{ github.event_name }}" = "push" ] && [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
             EXTRA_ARGS="--force"
           fi
-          python3 build_ota.py --owner "$OWNER" --repo "$REPO" $EXTRA_ARGS
+          python3 auto_heal_ota.py --owner "$OWNER" --repo "$REPO" $EXTRA_ARGS
 
-      - name: Commit & tag updated OTA bundle
+      - name: Open diagnostic GitHub Issue if degraded or blocked (no duplicates)
+        if: always() && steps.build.outputs.needs_issue == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_TITLE: ${{ steps.build.outputs.issue_title }}
+          ISSUE_BODY_FILE: ${{ steps.build.outputs.issue_body_file }}
+        run: |
+          if [ -n "$ISSUE_TITLE" ] && [ -f "$ISSUE_BODY_FILE" ]; then
+            EXISTING=$(gh issue list --state open --search "\"$ISSUE_TITLE\" in:title" --json number --jq 'length')
+            if [ "${EXISTING:-0}" = "0" ]; then
+              gh issue create --title "$ISSUE_TITLE" --body-file "$ISSUE_BODY_FILE" || true
+            else
+              echo "Issue aberta já existe para: $ISSUE_TITLE"
+            fi
+          fi
+
+      - name: Commit & tag updated OTA bundle (including auto-healed patcher if applied)
         if: steps.build.outputs.updated == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add ota/manifest.json ota/saimo-tv.js ota/index.html
+          COMMIT_MSG="ota: atualizar Saimo TV LG 2017 para ${{ steps.build.outputs.tag }} [skip ci]"
+          if [ "${{ steps.build.outputs.healed }}" = "true" ]; then
+            git add adaptar_ipk_lg2017.py tests/verify_ota_build.js
+            COMMIT_MSG="ota(auto-heal): corrigir patcher e atualizar para ${{ steps.build.outputs.tag }} [skip ci]"
+          fi
           if ! git diff --cached --quiet; then
-            git commit -m "ota: atualizar Saimo TV LG 2017 para ${{ steps.build.outputs.tag }} [skip ci]"
+            git commit -m "$COMMIT_MSG"
             git push origin HEAD:main
           fi
           TAG="${{ steps.build.outputs.tag }}"
@@ -100,7 +130,7 @@ jobs:
             --clobber
 
       - name: Upload GitHub Pages artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: ota
 
@@ -113,4 +143,4 @@ jobs:
     steps:
       - name: Deploy OTA to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
