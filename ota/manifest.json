@@ -1,12 +1,12 @@
 {
-  "version": "3.5.10",
-  "build": 2,
-  "tag": "v3.5.10-b2",
+  "version": "3.5.12",
+  "build": 1,
+  "tag": "v3.5.12-b1",
   "file": "saimo-tv.js",
-  "sha256": "4f805ce462e366e7a6a74bc9531e98be54225a6676df052d50e59048bb182631",
-  "size": 1321628,
-  "officialSha256": "6e3edfeda4993d9d183bdb1c068a0b343fd93283162cdc39998c136a4f016604",
-  "updatedAt": "2026-12-07T15:24:35Z",
+  "sha256": "ca08ac0285b3bbf6443471eade688d878e58509f58e597cbb7520e9c1b1c03eb",
+  "size": 1376555,
+  "officialSha256": "11620b8fea1f716190ab57f66193ccd5cf6da53773bfcf6bc6f449eeb63f7159",
+  "updatedAt": "2026-12-08T18:59:06Z",
   "repo": "alex000111/saimo-tv-lg2017-ota",
-  "notes": "## Saimo TV 3.5.10\n\n**Celular**\n- **Janelinha (picture-in-picture)** em filmes, séries e ao vivo: botão Janelinha no player, e o vídeo vira janelinha sozinho ao sair do app com ele tocando. Na janelinha: tocar/pausar; fechar no X encerra o player (o ponto do filme fica guardado).\n\n**Roku**\n- Ao vivo mostra a fonte que está tocando de verdade (\"Fonte 3 de 5\") e, no painel de fontes, a atual aparece como **Em uso**, como no TV Box. Fontes que o aparelho não consegue tocar ganham o aviso \"não toca neste aparelho\".\n- Junta as correções já entregues na 3.5.9: filmes voltam a abrir, busca, add-ons de esportes, guia no canal atual, ao vivo testando todas as fontes, Continuar assistindo com o último visto primeiro e fundo preto atrás do vídeo."
+  "notes": "## Saimo TV 3.5.12\n\n**Filtros à vista no On Demand (todos os apps e site)**\n- Gênero, ano, idade, nota, país, coleção, assistidos e ordem agora ficam no alto do On Demand. Escolher um abre o acervo inteiro (filmes e séries juntos) já filtrado; na grade, todos os filtros continuam no alto.\n- TV Box e celular: fileira **Filtrar o acervo** no topo e fileira **Coleções** (Marvel, DC, Star Wars, Pixar, Netflix...) logo abaixo das categorias, com colagem e quantos títulos tem.\n- Mac: barra de filtros no alto do On Demand e fileira Coleções. Windows e Linux: barra de filtros no alto do On Demand.\n- Filtro **País** passou a funcionar (antes voltava vazio).\n\n**Correções**\n- TV Box: escolher uma coleção na grade travava e voltava para o On Demand. Corrigido; os filtros da grade não engasgam mais a tela.\n- TV Box de 2 GB (ex.: Aquário STV-3000 Plus): abrir o guia de programação de canal em canal podia congelar o aparelho. O canal agora para enquanto o guia está aberto e volta ao sair (ou toca o canal escolhido nele), e o buffer do ao vivo ficou mais leve nesses aparelhos.\n- Mac: filme assistido no Roku que aparecia como \"T1 E1\" no Continuar assistindo volta a ser filme."
 }
