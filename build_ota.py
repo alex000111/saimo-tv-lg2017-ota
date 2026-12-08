@@ -25,6 +25,9 @@ MANIFEST_PATH = os.path.join(OTA_DIR, "manifest.json")
 OTA_JS_PATH = os.path.join(OTA_DIR, "saimo-tv.js")
 OTA_HTML_PATH = os.path.join(OTA_DIR, "index.html")
 VERIFY_SCRIPT = os.path.join(DIR_HERE, "tests", "verify_ota_build.js")
+PATCH_REPORT_PATH = os.path.join(DIST_DIR, "patch_report.json")
+DIAGNOSTICS_PATH = os.path.join(DIST_DIR, "failure_diagnostics.json")
+OFFICIAL_CACHE_PATH = os.path.join(DIST_DIR, "official_cache.ipk")
 
 
 def sha256_file(path):
@@ -148,6 +151,9 @@ def main():
     parser.add_argument("--local-ipk", default=None, help="Usa um SaimoTV-LG.ipk local em vez de baixar")
     parser.add_argument("--write-root-ipk", action="store_true", help="Também atualiza SaimoTV-LG-2017-webOS35.ipk na raiz")
     parser.add_argument("--skip-tests", action="store_true", help="Pula a suíte de validação Node.js")
+    parser.add_argument("--resilient", action="store_true", help="Permite degradar patches opcionais (Tier 2) mantendo todos os críticos (Tier 1) + Quality Gate")
+    parser.add_argument("--no-auto-resilient", action="store_true", help="Não aciona fallback resiliente automático em caso de falha Tier 2 no CI")
+    parser.add_argument("--healed-note", default="", help="Nota opcional de autocorreção para incluir nas release notes")
     args = parser.parse_args()
 
     print("==============================================================")
@@ -197,13 +203,37 @@ def main():
 
     os.makedirs(OTA_DIR, exist_ok=True)
     os.makedirs(DIST_DIR, exist_ok=True)
+    if os.path.isfile(DIAGNOSTICS_PATH):
+        try:
+            os.remove(DIAGNOSTICS_PATH)
+        except OSError:
+            pass
+
+    def save_failure_diagnostics(stage, error_msg, patch_report, extra=None):
+        diag = {
+            "stage": stage,
+            "officialVersion": official_ver,
+            "tag": tag,
+            "resilient": bool(args.resilient),
+            "cachedIpk": OFFICIAL_CACHE_PATH if os.path.isfile(OFFICIAL_CACHE_PATH) else "",
+            "error": str(error_msg),
+            "patchReport": patch_report or {},
+        }
+        if extra:
+            diag.update(extra)
+        with open(DIAGNOSTICS_PATH, "w", encoding="utf-8", newline="\n") as df:
+            json.dump(diag, df, ensure_ascii=False, indent=2)
+            df.write("\n")
 
     tmp_dir = tempfile.mkdtemp(prefix="saimo_ota_build_")
+    patch_report = {}
     try:
         if args.local_ipk and os.path.isfile(args.local_ipk):
             src_ipk = args.local_ipk
             got_sha = sha256_file(src_ipk)
             print(f"      Usando IPK local: {src_ipk} (sha256={got_sha[:12]}...)")
+            if os.path.abspath(src_ipk) != os.path.abspath(OFFICIAL_CACHE_PATH):
+                shutil.copyfile(src_ipk, OFFICIAL_CACHE_PATH)
         else:
             src_ipk = os.path.join(tmp_dir, "SaimoTV-LG.ipk")
             print(f"      Baixando {lg_url}...")
@@ -211,21 +241,56 @@ def main():
             if expected_sha and got_sha.lower() != expected_sha:
                 raise RuntimeError(f"SHA-256 divergente! Esperado {expected_sha}, recebido {got_sha}")
             print(f"      SHA-256 verificado ✓ ({got_sha[:16]}...)")
+            shutil.copyfile(src_ipk, OFFICIAL_CACHE_PATH)
 
-        print(f"[3/5] Adaptando IPK + gerando saimo-tv.js OTA ({tag})...")
+        print(f"[3/5] Adaptando IPK + gerando saimo-tv.js OTA ({tag}, modo={'resilient' if args.resilient else 'strict'})...")
         sys.path.insert(0, DIR_HERE)
+        import importlib
         import adaptar_ipk_lg2017
+        importlib.reload(adaptar_ipk_lg2017)
 
         stage_js = os.path.join(tmp_dir, "saimo-tv.js")
         stage_ipk = os.path.join(tmp_dir, "SaimoTV-LG-2017-webOS35-OTA.ipk")
-        adapted_ver = adaptar_ipk_lg2017.adapt_ipk(
-            src_ipk,
-            stage_ipk,
-            stage_js,
-            ota_owner=args.owner,
-            ota_repo=args.repo,
-            ota_build=next_build,
-        )
+        try:
+            adapted_ver = adaptar_ipk_lg2017.adapt_ipk(
+                src_ipk,
+                stage_ipk,
+                stage_js,
+                ota_owner=args.owner,
+                ota_repo=args.repo,
+                ota_build=next_build,
+                strict=not args.resilient,
+                report_out=patch_report,
+            )
+        except Exception as exc:
+            save_failure_diagnostics("patch", str(exc), patch_report)
+            failed_tier = ((patch_report.get("failed") or {}).get("tier")) or 2
+            auto_fallback = (
+                not args.resilient
+                and not args.no_auto_resilient
+                and os.environ.get("GITHUB_ACTIONS") == "true"
+                and failed_tier != 1
+            )
+            if auto_fallback:
+                print(f"\n[AUTO-RESILIENT] Patch opcional (Tier {failed_tier}) falhou no CI: {exc}")
+                print("[AUTO-RESILIENT] Ativando modo resiliente automaticamente (Tier 1 crítico + Quality Gate obrigatórios)...")
+                patch_report.clear()
+                adapted_ver = adaptar_ipk_lg2017.adapt_ipk(
+                    src_ipk,
+                    stage_ipk,
+                    stage_js,
+                    ota_owner=args.owner,
+                    ota_repo=args.repo,
+                    ota_build=next_build,
+                    strict=False,
+                    report_out=patch_report,
+                )
+            else:
+                raise
+
+        with open(PATCH_REPORT_PATH, "w", encoding="utf-8", newline="\n") as rf:
+            json.dump(patch_report, rf, ensure_ascii=False, indent=2)
+            rf.write("\n")
 
         # Render ota-loader.js to tmp_dir for syntax + behavioral verification too
         stage_loader = os.path.join(tmp_dir, "ota-loader.js")
@@ -241,16 +306,30 @@ def main():
         for js_file in (stage_loader, stage_js):
             chk = subprocess.run([node_bin, "--check", js_file], capture_output=True, text=True)
             if chk.returncode != 0:
-                raise RuntimeError(f"Erro de sintaxe em {os.path.basename(js_file)}:\n{chk.stderr}")
+                msg = f"Erro de sintaxe em {os.path.basename(js_file)}:\n{chk.stderr}"
+                save_failure_diagnostics("syntax", msg, patch_report, {"stderr": chk.stderr})
+                raise RuntimeError(msg)
             print(f"      node --check {os.path.basename(js_file)} OK ✓")
 
         if not args.skip_tests and os.path.isfile(VERIFY_SCRIPT):
             tst = subprocess.run(
-                [node_bin, VERIFY_SCRIPT, stage_js, stage_loader, adapted_ver, str(next_build)],
-                capture_output=False,
+                [node_bin, VERIFY_SCRIPT, stage_js, stage_loader, adapted_ver, str(next_build), PATCH_REPORT_PATH],
+                capture_output=True,
+                text=True,
             )
+            if tst.stdout:
+                print(tst.stdout, end="")
+            if tst.stderr:
+                print(tst.stderr, end="", file=sys.stderr)
             if tst.returncode != 0:
-                raise RuntimeError("Quality Gate (verify_ota_build.js) falhou! Publicação OTA abortada com segurança.")
+                msg = "Quality Gate (verify_ota_build.js) falhou! Publicação OTA abortada com segurança."
+                save_failure_diagnostics(
+                    "quality_gate",
+                    msg,
+                    patch_report,
+                    {"stdout": tst.stdout[-4000:], "stderr": tst.stderr[-4000:]},
+                )
+                raise RuntimeError(msg)
 
         print("[5/5] Publicando artefatos em ota/ e dist/...")
         shutil.copyfile(stage_js, OTA_JS_PATH)
@@ -259,6 +338,7 @@ def main():
         if args.write_root_ipk:
             shutil.copyfile(stage_ipk, os.path.join(DIR_HERE, "SaimoTV-LG-2017-webOS35.ipk"))
 
+        degraded_list = [d.get("patch_id") for d in (patch_report.get("degraded") or []) if d.get("patch_id")]
         js_sha = sha256_file(OTA_JS_PATH)
         js_size = os.path.getsize(OTA_JS_PATH)
         now_iso = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -274,12 +354,21 @@ def main():
             "repo": f"{args.owner}/{args.repo}",
             "notes": notas,
         }
+        if degraded_list:
+            manifest["degradedPatches"] = degraded_list
         with open(MANIFEST_PATH, "w", encoding="utf-8", newline="\n") as mf:
             json.dump(manifest, mf, ensure_ascii=False, indent=2)
             mf.write("\n")
 
         with open(OTA_HTML_PATH, "w", encoding="utf-8", newline="\n") as hf:
             hf.write(render_status_page(manifest, args.owner, args.repo))
+
+        extra_status = []
+        if args.healed_note:
+            extra_status.append(f"- **Autocorreção aplicada:** {args.healed_note}")
+        if degraded_list:
+            extra_status.append(f"- **Modo resiliente (patches opcionais pulados com segurança):** `{', '.join(degraded_list)}`")
+        extra_block = ("\n" + "\n".join(extra_status)) if extra_status else ""
 
         notes_path = os.path.join(DIST_DIR, "release_notes.md")
         with open(notes_path, "w", encoding="utf-8", newline="\n") as nf:
@@ -288,7 +377,7 @@ def main():
                 f"Compilado e verificado automaticamente para **LG Smart TV 2016–2019 (webOS 3.5 / Chromium 38–53)**.\n\n"
                 f"- **Tag OTA:** `{manifest['tag']}`\n"
                 f"- **SHA-256 (`saimo-tv.js`):** `{js_sha}`\n"
-                f"- **Status:** Quality Gate aprovado (Chromium 38/53 + Watchdog OTA + todas as correções LG 2017)\n\n"
+                f"- **Status:** Quality Gate aprovado (Chromium 38/53 + Watchdog OTA + correções LG 2017){extra_block}\n\n"
                 f"### Novidades oficiais do Saimo TV\n{notas}\n"
             )
 
@@ -299,6 +388,8 @@ def main():
             "tag": manifest["tag"],
             "ipk_path": out_dist_ipk,
             "notes_path": notes_path,
+            "degraded": "true" if degraded_list else "false",
+            "degraded_patches": ",".join(degraded_list),
         })
         print(f"\n[SUCESSO] OTA {manifest['tag']} pronto em {OTA_DIR} e IPK em {out_dist_ipk}")
         return 0
