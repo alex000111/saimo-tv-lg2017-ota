@@ -1,12 +1,12 @@
 {
-  "version": "3.5.12",
-  "build": 3,
-  "tag": "v3.5.12-b3",
+  "version": "3.5.13",
+  "build": 1,
+  "tag": "v3.5.13-b1",
   "file": "saimo-tv.js",
-  "sha256": "2327e470d2d7651942274485b7905daf78b1c16cdf4256d80aa998d6eda15c73",
-  "size": 1383555,
-  "officialSha256": "11620b8fea1f716190ab57f66193ccd5cf6da53773bfcf6bc6f449eeb63f7159",
-  "updatedAt": "2026-12-13T12:15:41Z",
+  "sha256": "9d94ad01bd78c97a856af4c1e8bb1cd68c0edfde25ff3d1731bbe677fa8e575a",
+  "size": 1387371,
+  "officialSha256": "5c251de6b7e8e34f967ec0dd264bcc48e150fd532fd76be62f7b18b390578500",
+  "updatedAt": "2026-12-13T15:19:14Z",
   "repo": "alex000111/saimo-tv-lg2017-ota",
-  "notes": "## Saimo TV 3.5.12\n\n**Filtros à vista no On Demand (todos os apps e site)**\n- Gênero, ano, idade, nota, país, coleção, assistidos e ordem agora ficam no alto do On Demand. Escolher um abre o acervo inteiro (filmes e séries juntos) já filtrado; na grade, todos os filtros continuam no alto.\n- TV Box e celular: fileira **Filtrar o acervo** no topo e fileira **Coleções** (Marvel, DC, Star Wars, Pixar, Netflix...) logo abaixo das categorias, com colagem e quantos títulos tem.\n- Mac: barra de filtros no alto do On Demand e fileira Coleções. Windows e Linux: barra de filtros no alto do On Demand.\n- Filtro **País** passou a funcionar (antes voltava vazio).\n\n**Correções**\n- TV Box: escolher uma coleção na grade travava e voltava para o On Demand. Corrigido; os filtros da grade não engasgam mais a tela.\n- TV Box de 2 GB (ex.: Aquário STV-3000 Plus): abrir o guia de programação de canal em canal podia congelar o aparelho. O canal agora para enquanto o guia está aberto e volta ao sair (ou toca o canal escolhido nele), e o buffer do ao vivo ficou mais leve nesses aparelhos.\n- Mac: filme assistido no Roku que aparecia como \"T1 E1\" no Continuar assistindo volta a ser filme."
+  "notes": "## Saimo TV 3.5.13\n\n**Novidades**\n- **Filtro Origem** em todos os apps: filtre o On Demand pelo que você colocou — só o acervo do Saimo, só uma das suas listas ou só um dos seus addons.\n- **Transmitir para TVs da rede (DLNA)** no Mac, no celular e no Windows: Samsung, LG, Sony e outras aparecem junto do Chromecast.\n- **Busca por ator ou diretor** no Windows/Linux, como nos outros apps.\n- **Mac muito mais leve**: o On Demand não congela mais ao abrir, e entrar num filme e voltar é imediato.\n\n**Correções**\n- Samsung/LG: o conteúdo adulto aparece logo depois de liberar com a senha, e os números do controle funcionam no campo de senha.\n- Samsung/LG: filmes de listas .m3u comuns agora vão para o On Demand (antes caíam nos canais).\n- Windows: dá para chegar às categorias de canais depois de Notícias (setas ‹ › e ←/→), e a categoria escolhida fica marcada.\n- Roku (loja): listas do Saimo, addons e Debrid também na versão da loja, com sincronia."
 }
