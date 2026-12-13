@@ -384,6 +384,35 @@
     g.HTMLCollection.prototype.forEach = Array.prototype.forEach;
   }
 
+  /* 7b. NodeList/HTMLCollection iteráveis (Chromium < 51): sem isso, [...el.querySelectorAll()] e
+     for..of compilados pelo Babel lançam "Invalid attempt to spread non-iterable instance".
+     Era o que impedia a ficha de ligar a navegação (temporadas/episódios eram pulados). */
+  (function () {
+    var esIter = function () {
+      var self = this, i = 0;
+      return {
+        next: function () {
+          return i < self.length ? { value: self[i++], done: false } : { value: undefined, done: true };
+        }
+      };
+    };
+    var hasSym = typeof g.Symbol === "function" && typeof g.Symbol.iterator !== "undefined";
+    var arrIter = hasSym && Array.prototype[g.Symbol.iterator] ? Array.prototype[g.Symbol.iterator] : esIter;
+    var nomes = ["NodeList", "HTMLCollection", "DOMTokenList", "NamedNodeMap", "FileList", "StyleSheetList", "CSSRuleList", "TouchList"];
+    for (var k = 0; k < nomes.length; k++) {
+      var C = g[nomes[k]];
+      if (!C || !C.prototype) continue;
+      try {
+        if (hasSym && !C.prototype[g.Symbol.iterator]) {
+          Object.defineProperty(C.prototype, g.Symbol.iterator, { value: arrIter, configurable: true, writable: true });
+        }
+        if (!C.prototype["@@iterator"]) {
+          Object.defineProperty(C.prototype, "@@iterator", { value: esIter, configurable: true, writable: true });
+        }
+      } catch (e) {}
+    }
+  })();
+
   /* Ensure classList.toggle supports the 2nd boolean argument (force) */
   try {
     if (typeof document !== "undefined" && typeof g.DOMTokenList !== "undefined") {
@@ -586,12 +615,12 @@ function __initSaimoConnectLG() {
   if (window.__saimoConnectLGIniciado) return;
   window.__saimoConnectLGIniciado = true;
   window.__SAIMO_LG2017_VERSION__ = "3.5.13";
-  window.__SAIMO_LG2017_BUILD__ = 3;
+  window.__SAIMO_LG2017_BUILD__ = 4;
 
   /* Automatic update check (OTA repo when OTA loader is active, else official GitHub releases) */
   window.__saimoUpdateInfo = {
     current: "3.5.13",
-    currentBuild: 3,
+    currentBuild: 4,
     latest: null,
     latestBuild: null,
     hasUpdate: false,
@@ -601,7 +630,7 @@ function __initSaimoConnectLG() {
   };
 
   window.__saimoFormatUpdateStatus = function() {
-    var ui = window.__saimoUpdateInfo || { current: "3.5.13", currentBuild: 3, hasUpdate: false, checked: false };
+    var ui = window.__saimoUpdateInfo || { current: "3.5.13", currentBuild: 4, hasUpdate: false, checked: false };
     var otaCfg = window.__SAIMO_OTA_CONFIG__;
     var otaSt = window.__SAIMO_OTA_STATE__;
     if (otaCfg) {
@@ -626,7 +655,7 @@ function __initSaimoConnectLG() {
   window.__saimoCheckUpdates = function(cb) {
     try {
       var cur = String("3.5.13").trim();
-      var curBuild = 3;
+      var curBuild = 4;
       var cmpVB = function(vA, bA, vB, bB) {
         var pa = String(vA || "0").replace(/^v/i, "").split("-")[0].split(".").map(Number);
         var pb = String(vB || "0").replace(/^v/i, "").split("-")[0].split(".").map(Number);
