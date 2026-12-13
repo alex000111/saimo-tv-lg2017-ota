@@ -1184,7 +1184,9 @@ def patch_js_code(code, polyfill_header, app_version="3.5.6", ota_build=1, stric
             'var _rail=e.closest(".tv-rail");var _firstRail=null;'
             'var _rails=s.querySelectorAll(".tv-rail");'
             'for(var _ri=0;_ri<_rails.length;_ri++){if(_rails[_ri].offsetParent!==null&&_rails[_ri].style.display!=="none"){_firstRail=_rails[_ri];break;}}'
-            'if(e.closest(".tv-category-chips, .tv-filtros")||(_rail&&_rail===_firstRail)||_c1<260)_c1=0;'
+            # Na ficha não vale a regra "primeira fileira = topo": os episódios ficavam focados fora da tela
+            'var _naFicha=!!e.closest(".tv-ficha-screen");'
+            'if((!_naFicha&&(e.closest(".tv-category-chips, .tv-filtros")||(_rail&&_rail===_firstRail)))||_c1<260)_c1=0;'
             's.scrollTop=Math.max(0,_c1);'
             '}'
             '}}'
