@@ -43,9 +43,11 @@ if (!mBoot || !mState || !mCat || !mPrefs || !mNav) {
 }
 
 const APP_CLS = mBoot[1], S_VAR = mState[1], H_VAR = mCat[1], P_VAR = mPrefs[1], V_VAR = mNav[1];
+const mAddons = /(?<![.\w])(?!this\b)([a-zA-Z0-9_$]+)\.hasStreamAddons\(\)/.exec(patchedCode);
 const testCode = patchedCode.replace(
   `new ${APP_CLS}();`,
-  `window.__app = new ${APP_CLS}(); window.__I = ${S_VAR}; window.__B = ${H_VAR}; window.__oe = ${P_VAR}; window.__V = ${V_VAR};`
+  `window.__app = new ${APP_CLS}(); window.__I = ${S_VAR}; window.__B = ${H_VAR}; window.__oe = ${P_VAR}; window.__V = ${V_VAR};` +
+  (mAddons ? ` window.__AD = ${mAddons[1]};` : "")
 );
 
 function buildDOMEnv(chromeVer) {
@@ -551,6 +553,47 @@ function testOtaLoaderScenario(name, { xhrResponder, scriptBehavior, initialBadT
     if (mov.sources[0] !== "https://cdn.mock/avatar_leg.mp4") throw new Error("Legendado toggle click failed!");
   } else {
     console.log("  WARN Gate 2: dub_leg_support degraded in resilient mode (skipped)");
+  }
+
+  // Ficha em paralelo: sinopse/parecidos e botões de fonte não esperam os addons
+  if (!isDegraded("ficha_parallel_load") && sandbox.__AD) {
+    const AD = sandbox.__AD;
+    const ficha = app.screens.get("ficha");
+    const wait = (ms) => new Promise(r => setTimeout(r, ms));
+    const keep = { tmdb: B.fetchTMDBDetails, src: B.resolveMovieSources, has: AD.hasStreamAddons, ms: AD.resolveMediaStreams, sim: ficha.renderSimilarTitles };
+    const mov = { id: "f_Par", title: "Paralelo", letra: "P", isSeries: false, genres: ["Ação"] };
+    let simAt = 0, addonsDone = false;
+    const t0 = Date.now();
+    B.fetchTMDBDetails = async (e) => { await wait(80); e.overview = "Sinopse do TMDB"; e.cast = [{ name: "Ator", character: "Herói" }]; };
+    B.resolveMovieSources = async (e) => { await wait(20); e.sourceTags = { "https://cdn.mock/p_dub.mp4": "dub", "https://cdn.mock/p_leg.mp4": "leg" }; return ["https://cdn.mock/p_dub.mp4", "https://cdn.mock/p_leg.mp4"]; };
+    AD.hasStreamAddons = () => true;
+    AD.resolveMediaStreams = async () => { await wait(400); addonsDone = true; return [{ url: "https://addon.mock/p.mp4", label: "Addon", detail: "" }]; };
+    ficha.renderSimilarTitles = function (e) { simAt = Date.now() - t0; return keep.sim.call(this, e); };
+    ficha.currentItem = mov;
+    const done = ficha.loadFullDetails(mov);
+    await wait(60);
+    if (!ficha.actionsContainer.querySelector("#ficha-btn-leg") || mov.sources.length !== 2) throw new Error("Ficha: botões Dublado/Legendado não apareceram antes do TMDB/addons!");
+    await wait(120);
+    if (ficha.synopsisEl.textContent !== "Sinopse do TMDB" || !simAt || addonsDone) throw new Error("Ficha: sinopse/parecidos ficaram esperando os addons!");
+    await done;
+    if (mov.sources.indexOf("https://addon.mock/p.mp4") < 0 || !mov.addonStreams || mov.addonStreams.length !== 1) throw new Error("Ficha: fontes dos addons não foram somadas!");
+    ficha.currentItem = null;
+    B.fetchTMDBDetails = keep.tmdb; B.resolveMovieSources = keep.src; AD.hasStreamAddons = keep.has; AD.resolveMediaStreams = keep.ms; ficha.renderSimilarTitles = keep.sim;
+    console.log(`  PASS Ficha em paralelo (parecidos em ${simAt} ms; addons não bloqueiam)`);
+  } else {
+    console.log("  WARN Gate 2: ficha_parallel_load degraded/addons symbol not found (skipped)");
+  }
+
+  if (!isDegraded("list_file_cache")) {
+    let hits = 0;
+    const realFetch = sandbox.fetch;
+    sandbox.fetch = (u) => { hits++; return Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve("Linha\tdub=x") }); };
+    const r1 = await sandbox.__saimoCachedFetch("https://lista.mock/filmes-Z.txt?t=1");
+    const r2 = await sandbox.__saimoCachedFetch("https://lista.mock/filmes-Z.txt?t=2");
+    const t2 = await r2.text();
+    sandbox.fetch = realFetch;
+    if (hits !== 1 || !r1.ok || t2 !== "Linha\tdub=x") throw new Error("Cache de arquivos de letra falhou (hits=" + hits + ")");
+    console.log("  PASS Cache dos arquivos de letra (1 download para 2 aberturas)");
   }
 
   if (!isDegraded("ondemand_catalog_pagination")) {

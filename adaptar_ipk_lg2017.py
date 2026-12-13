@@ -2010,6 +2010,102 @@ def patch_js_code(code, polyfill_header, app_version="3.5.6", ota_build=1, stric
         return ("ok", f"{var_count} CSS vars protegidas + EXTRA_UI_CSS")
     run_patch("css_chrome38_fallbacks", 1, _p_css_chrome38, hints=["/*$vite$:1*/", ".tv-menu-global"])
 
+    # 11a. Ficha: carregamento em paralelo (sinopse/elenco/parecidos e fontes aparecem assim que cada parte chega)
+    def _p_ficha_parallel():
+        nonlocal code
+        AD = syms["ADDONS"]
+        found = find_class_method(code, "loadFullDetails", required_substring="fetchTMDBDetails")
+        if not found:
+            raise PatchError("ficha_parallel_load", "FichaScreen.loadFullDetails não encontrado!", tier=2, hints=["loadFullDetails", "fetchTMDBDetails"])
+        orig = found[2]
+        for need in ("resolveMovieSources", "resolveMediaStreams", "renderSimilarTitles", "renderSeasonsAndEpisodes",
+                     "buscarImagensDaTemporada", "indicesDoProgresso", "ligarNavegacao", AD + ".hasStreamAddons()"):
+            if need not in orig:
+                raise PatchError("ficha_parallel_load", f"Estrutura de loadFullDetails mudou (falta {need})", tier=2, hints=["loadFullDetails", need])
+        m_cast = re.search(r'(e\.cast&&e\.cast\.length>0&&\(this\.castRail\.getElement\(\)\.style\.display="block",this\.castRail\.setCards\(.*?\)\)),this\.renderSimilarTitles\(e\)', orig)
+        if not m_cast:
+            raise PatchError("ficha_parallel_load", "Trecho do elenco não encontrado em loadFullDetails", tier=2, hints=["castRail", "renderSimilarTitles"])
+        cast_js = m_cast.group(1)
+        new_method = (
+            '{key:"loadFullDetails",value:function loadFullDetails(e){'
+            'var _t=this;'
+            'var _ok=function(){return _t.currentItem===e;};'
+            'var _log=function(x){try{console.warn("[SaimoTV LG] ficha:",x&&x.message?x.message:x);}catch(_e){}};'
+            # Re-render dos botões preservando o foco no mesmo botão
+            'var _botoes=function(){if(!_ok())return;var idx=-1;'
+            f'try{{var cur={W}.getCurrent();if(cur&&_t.actionsContainer.contains(cur))idx=Array.prototype.indexOf.call(_t.actionsContainer.children,cur);}}catch(_e){{}}'
+            '_t.renderActionButtons(e);'
+            f'if(idx>=0)setTimeout(function(){{if(!_ok())return;var el=_t.actionsContainer.children[idx];el&&{W}.focus(el);}},40);'
+            '};'
+            'var _elenco=function(){' + cast_js + ';};'
+            # 1. TMDB -> sinopse, selos, elenco e parecidos imediatamente
+            f'var pT=Promise.resolve().then(function(){{return {H}.fetchTMDBDetails(e);}}).catch(_log).then(function(){{'
+            'if(!_ok())return;'
+            'try{e.backdrop&&(_t.backdropEl.src=e.backdrop),e.overview&&(_t.synopsisEl.textContent=e.overview),_t.renderBadges(e),_t.renderExtras(e);}catch(x){_log(x);}'
+            'try{_elenco.call(_t);}catch(x){_log(x);}'
+            'try{_t.renderSimilarTitles(e);}catch(x){_log(x);try{_t.ligarNavegacao();}catch(_e){}}'
+            '});'
+            'if(e.isSeries){'
+            # Séries: episódios dependem dos IDs do TMDB (addons), então continuam depois dele
+            f'return pT.then(function(){{if(!_ok())return;return {H}.resolveSeriesEpisodes(e);}})'
+            f'.then(function(){{if(!_ok())return;if((!e.seasons||e.seasons.length===0)&&{AD}.hasEnabled())return {AD}.resolveSeriesEpisodes(e);}})'
+            '.then(function(){if(!_ok())return;'
+            'e.overview&&(_t.synopsisEl.textContent=e.overview),e.backdrop&&_t.backdropEl.src!==e.backdrop&&(_t.backdropEl.src=e.backdrop);'
+            '_t.currentSeasonIdx=_t.indicesDoProgresso(e)[0];_t.renderSeasonsAndEpisodes(e);_t.buscarImagensDaTemporada(e,_t.currentSeasonIdx);'
+            '_botoes();_t.ligarNavegacao();}).catch(_log);'
+            '}'
+            # Filmes: fontes das listas em paralelo com o TMDB -> botões (Dublado/Legendado) assim que chegam
+            f'var pS=Promise.resolve().then(function(){{return {H}.resolveMovieSources(e);}}).catch(function(x){{_log(x);return e.sources||[];}});'
+            'var pL=pS.then(function(list){list=(list||[]).slice();'
+            'if(!_ok())return list;'
+            'if(!e.addonStreams||e.addonStreams.length===0)e.sources=list;'
+            '_botoes();return list;});'
+            # Addons: precisam dos IDs do TMDB; completam a lista sem travar a tela
+            'var pA=Promise.all([pT,pL]).then(function(r){var list=r[1]||[];'
+            f'if(!_ok())return;if(!{AD}.hasStreamAddons()){{e.addonStreams=[];return;}}'
+            f'return {AD}.resolveMediaStreams(e).catch(function(){{return[];}}).then(function(st){{'
+            'st=st||[];var all=list.slice();'
+            'for(var n=0;n<st.length;n++)all.indexOf(st[n].url)===-1&&all.push(st[n].url);'
+            'e.addonStreams=st;e.sources=all;'
+            'if(_ok()&&st.length>0)_botoes();'
+            '});}).catch(_log);'
+            'return Promise.all([pT,pL,pA]);'
+            '}}'
+        )
+        code = code[:found[0]] + new_method + code[found[1]:]
+        print("[OK] Ficha em paralelo: sinopse/elenco/parecidos após o TMDB, fontes das listas sem esperar addons.")
+        return ("ok", "loadFullDetails paralelo")
+    run_patch("ficha_parallel_load", 2, _p_ficha_parallel, hints=["loadFullDetails", "fetchTMDBDetails", "resolveMovieSources"])
+
+    # 11a2. Cache dos arquivos de letra (filmes-X.txt / series-X.txt): eram baixados de novo a cada título aberto
+    def _p_list_file_cache():
+        nonlocal code
+        helper = (
+            'window.__saimoCachedFetch=function(url){'
+            'var C=window.__saimoListCache||(window.__saimoListCache={items:[],pend:{}});'
+            'var key=String(url).replace(/([?&])t=\\d+$/,"").replace(/[?&]$/,"");'
+            'var now=Date.now(),TTL=6e5;'
+            'var mk=function(txt){return{ok:!0,status:200,url:url,headers:{get:function(){return null;}},'
+            'text:function(){return Promise.resolve(txt);},json:function(){try{return Promise.resolve(JSON.parse(txt));}catch(x){return Promise.reject(x);}}};};'
+            'for(var i=0;i<C.items.length;i++){var it=C.items[i];if(it.k===key){if(now-it.t<TTL)return Promise.resolve(mk(it.v));C.items.splice(i,1);break;}}'
+            'if(C.pend[key])return C.pend[key].then(function(r){return r&&r.__txt!=null?mk(r.__txt):r;});'
+            'var p=fetch(url).then(function(r){if(!r||!r.ok)return r;return r.text().then(function(txt){'
+            'C.items.unshift({k:key,v:txt,t:Date.now()});while(C.items.length>3)C.items.pop();'
+            'var o=mk(txt);o.__txt=txt;return o;});});'
+            'C.pend[key]=p;var clear=function(){delete C.pend[key];};p.then(clear,clear);return p;'
+            '};'
+        )
+        pat = re.compile(
+            r'("(?:filmes|series)-"\)\.concat\([^;]{1,60}?\.txt\?t="\)\.concat\(Date\.now\(\)\);_context\d+\.n=\d+;return )fetch\(([a-zA-Z0-9_$]+)\)'
+        )
+        code, n = pat.subn(r'\1window.__saimoCachedFetch(\2)', code)
+        if n == 0:
+            raise PatchError("list_file_cache", "Nenhum fetch de filmes-X.txt/series-X.txt encontrado!", tier=2, hints=['"filmes-"', '"series-"', ".txt?t="])
+        code = code.replace(f'var {H}=function(){{', helper + f'var {H}=function(){{', 1)
+        print(f"[OK] Cache de 10 min para {n} arquivo(s) de letra (filmes/séries).")
+        return ("ok", f"{n} fetches com cache")
+    run_patch("list_file_cache", 2, _p_list_file_cache, hints=['"filmes-"', '"series-"', ".txt?t="])
+
     # 11b. Memória da TV: fundos do TMDB em w1280 (a tela é 1280x720) e buffer HLS mais leve
     def _p_lg_memory():
         nonlocal code
