@@ -616,6 +616,22 @@ function testOtaLoaderScenario(name, { xhrResponder, scriptBehavior, initialBadT
     console.log("  WARN Gate 2: ficha_parallel_load degraded/addons symbol not found (skipped)");
   }
 
+  // Ficha: focar um episódio (1ª fileira da ficha) precisa rolar a tela até ele
+  if (!isDegraded("nav_scroll") && sandbox.__V && sandbox.__V.scrollToElement) {
+    const mkRect = (top, h) => ({ top, bottom: top + h, left: 100, right: 400, width: 300, height: h });
+    const fichaScr = { scrollTop: 0, classList: { contains: () => false }, getBoundingClientRect: () => mkRect(0, 720), querySelectorAll: () => [railEps] };
+    const railEps = { offsetParent: {}, style: { display: "block" } };
+    const sel = (map) => (q) => { for (const k of Object.keys(map)) if (q.split(",").some(x => x.trim() === k)) return map[k]; return null; };
+    const epCard = { getBoundingClientRect: () => mkRect(820, 200), closest: sel({ ".tv-scroll-v": fichaScr, ".tv-rail": railEps, ".tv-ficha-screen": {} }) };
+    sandbox.__V.scrollToElement(epCard);
+    if (!(fichaScr.scrollTop > 0)) throw new Error("Ficha: episódio focado ficou fora da tela (scrollTop=" + fichaScr.scrollTop + ")");
+    const homeScr = { scrollTop: 0, classList: { contains: () => false }, getBoundingClientRect: () => mkRect(0, 720), querySelectorAll: () => [railEps] };
+    const homeCard = { getBoundingClientRect: () => mkRect(820, 200), closest: sel({ ".tv-scroll-v": homeScr, ".tv-rail": railEps }) };
+    sandbox.__V.scrollToElement(homeCard);
+    if (homeScr.scrollTop !== 0) throw new Error("Regra da 1ª fileira fora da ficha mudou sem querer");
+    console.log("  PASS Ficha: foco nos episódios rola a tela até eles");
+  }
+
   if (!isDegraded("list_file_cache")) {
     let hits = 0;
     const realFetch = sandbox.fetch;
