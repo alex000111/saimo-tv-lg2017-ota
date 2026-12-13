@@ -326,13 +326,42 @@ function buildDOMEnv(chromeVer) {
   return { ctx, sandbox, doc, winTarget, ls, scheduledTimeouts };
 }
 
-function testOtaLoaderScenario(name, { xhrResponder, scriptBehavior, initialBadTag }) {
+function makeFakeIndexedDB(store) {
+  // IndexedDB mínimo (open/transaction/get/put/delete) para testar o cache OTA
+  const later = (fn) => setTimeout(fn, 1);
+  const db = {
+    close() {},
+    transaction() {
+      const tx = {
+        objectStore() {
+          return {
+            get(k) { const r = {}; later(() => { r.result = store.has(k) ? store.get(k) : undefined; r.onsuccess && r.onsuccess(); }); return r; },
+            put(v, k) { store.set(k, v); later(() => tx.oncomplete && tx.oncomplete()); },
+            delete(k) { store.delete(k); later(() => tx.oncomplete && tx.oncomplete()); }
+          };
+        }
+      };
+      return tx;
+    }
+  };
+  return {
+    open() {
+      const req = {};
+      later(() => { req.result = db; req.onupgradeneeded && req.onupgradeneeded(); req.onsuccess && req.onsuccess(); });
+      return req;
+    }
+  };
+}
+
+function testOtaLoaderScenario(name, { xhrResponder, scriptBehavior, initialBadTag, idbStore, waitMs }) {
   return new Promise((resolve, reject) => {
     const scriptsLoaded = [];
     const lsData = {};
     if (initialBadTag) lsData["saimo_ota_bad_tag_v1"] = initialBadTag;
     const headChildren = [];
     const bodyChildren = [];
+    const errListeners = [];
+    const fireError = (msg) => errListeners.slice().forEach(fn => { try { fn({ message: msg }); } catch (e) {} });
     let sandbox;
 
     const makeEl = (tag) => {
@@ -345,8 +374,8 @@ function testOtaLoaderScenario(name, { xhrResponder, scriptBehavior, initialBadT
           if (tag === "head") {
             headChildren.push(c);
             if (c.tagName === "SCRIPT") {
-              scriptsLoaded.push(c.src);
-              setTimeout(() => scriptBehavior(c, sandbox), 5);
+              scriptsLoaded.push(c.src || c.__saimoSource || "(inline)");
+              setTimeout(() => scriptBehavior(c, sandbox, fireError), 5);
             }
           } else {
             bodyChildren.push(c);
@@ -360,7 +389,6 @@ function testOtaLoaderScenario(name, { xhrResponder, scriptBehavior, initialBadT
 
     const head = makeEl("head");
     const body = makeEl("body");
-    const errListeners = [];
 
     function MockXHR() {
       this.readyState = 0;
@@ -374,7 +402,7 @@ function testOtaLoaderScenario(name, { xhrResponder, scriptBehavior, initialBadT
           if (r && r.ok) {
             this.readyState = 4;
             this.status = 200;
-            this.responseText = JSON.stringify(r.json);
+            this.responseText = r.text != null ? r.text : JSON.stringify(r.json);
             this.onreadystatechange && this.onreadystatechange();
           } else {
             this.readyState = 4;
@@ -388,10 +416,10 @@ function testOtaLoaderScenario(name, { xhrResponder, scriptBehavior, initialBadT
     sandbox = {
       console,
       setTimeout, clearTimeout, setInterval, clearInterval,
-      Date, Math, Number, String, Array, Object, JSON, Error, RegExp, parseInt, isNaN, encodeURIComponent,
+      Date, Math, Number, String, Array, Object, JSON, Error, RegExp, parseInt, isNaN, encodeURIComponent, Uint8Array,
       __SAIMO_OTA_NO_RELOAD__: true,
       addEventListener: (t, fn) => { if (t === "error") errListeners.push(fn); },
-      removeEventListener: () => {},
+      removeEventListener: (t, fn) => { const i = errListeners.indexOf(fn); if (i >= 0) errListeners.splice(i, 1); },
       location: { reload: () => {} },
       localStorage: {
         getItem: (k) => (k in lsData ? lsData[k] : null),
@@ -405,6 +433,7 @@ function testOtaLoaderScenario(name, { xhrResponder, scriptBehavior, initialBadT
       },
       XMLHttpRequest: MockXHR
     };
+    if (idbStore) sandbox.indexedDB = makeFakeIndexedDB(idbStore);
     sandbox.window = sandbox;
     const ctx = vm.createContext(sandbox);
     // Strip modern APIs to guarantee pure ES5 Chromium 38 execution!
@@ -412,8 +441,8 @@ function testOtaLoaderScenario(name, { xhrResponder, scriptBehavior, initialBadT
     vm.runInContext(loaderCode, ctx);
 
     setTimeout(() => {
-      resolve({ name, state: sandbox.__SAIMO_OTA_STATE__, scriptsLoaded, lsData });
-    }, 350);
+      resolve({ name, state: sandbox.__SAIMO_OTA_STATE__, scriptsLoaded, lsData, idbStore });
+    }, waitMs || 350);
   });
 }
 
@@ -545,42 +574,66 @@ function testOtaLoaderScenario(name, { xhrResponder, scriptBehavior, initialBadT
   if (!updEl || !updEl.innerHTML.includes("9.9.9")) throw new Error("Missing OTA Settings item!");
   console.log("  PASS Gate 2: Nav, Player, Sub-Overlay, Timestamp Isolation, Dub/Leg, 50k Pagination, OTA Settings" + (degradedSet.size ? ` (degraded: ${Array.from(degradedSet).join(", ")})` : ""));
 
+  // Pareamento do Saimo Connect + memória LG
+  if (!patchedCode.includes('"pairRequest"') || !patchedCode.includes('t: "caps", pairUi: true') || !patchedCode.includes('t: "pairDecision"')) {
+    throw new Error("Saimo Connect pairing UI missing from patched bundle!");
+  }
+  if (!isDegraded("lg_memory_tuning") && patchedCode.includes('"https://image.tmdb.org/t/p/original"')) {
+    throw new Error("lg_memory_tuning: TMDB original ainda presente!");
+  }
+  console.log("  PASS Pairing UI + LG memory tuning");
   console.log("=== [GATE 3] OTA LOADER (ES5 CHROMIUM 38 + DUAL-CA + ANTI-BRICK WATCHDOG) ===");
+  const crypto = require("crypto");
+  const sha = (t) => crypto.createHash("sha256").update(t, "utf8").digest("hex");
+  const remoteJs = "/* OTA remoto de teste · ação 🎬 */ window.__otaRemoteRan = true;";
+  const remoteSha = sha(remoteJs);
+  const boots = (s, sb) => { sb.__saimoTVIniciado = true; s.onload && s.onload(); };
+
   // 3A: Same version -> boots local immediately
   const rSame = await testOtaLoaderScenario("up-to-date", {
     xhrResponder: () => ({ ok: true, json: { version: expectedVersion, build: expectedBuild, tag: `v${expectedVersion}-b${expectedBuild}` } }),
-    scriptBehavior: (s, sb) => { sb.__saimoTVIniciado = true; s.onload && s.onload(); }
+    scriptBehavior: boots
   });
   if (rSame.state.mode !== "local" || rSame.scriptsLoaded[0] !== "./saimo-tv.js") {
     throw new Error("OTA 3A failed: " + JSON.stringify(rSame));
   }
 
-  // 3B: Newer version via GitHub Pages -> loads remote OTA
+  // 3B: Newer version via GitHub Pages with matching SHA-256 -> runs verified remote OTA and caches it
+  const store3B = new Map();
   const rPages = await testOtaLoaderScenario("ota-pages", {
-    xhrResponder: () => ({ ok: true, json: { version: "9.9.9", build: 1, tag: "v9.9.9-b1", notes: "Nova!" } }),
-    scriptBehavior: (s, sb) => { sb.__saimoTVIniciado = true; s.onload && s.onload(); }
+    idbStore: store3B,
+    xhrResponder: (url) => url.includes("saimo-tv.js")
+      ? { ok: true, text: remoteJs }
+      : { ok: true, json: { version: "9.9.9", build: 1, tag: "v9.9.9-b1", notes: "Nova!", sha256: remoteSha } },
+    scriptBehavior: boots
   });
-  if (rPages.state.mode !== "ota" || rPages.state.sourceMirror !== "github-pages" || !rPages.scriptsLoaded[0].includes("github.io")) {
-    throw new Error("OTA 3B failed: " + JSON.stringify(rPages));
+  if (rPages.state.mode !== "ota" || rPages.state.sourceMirror !== "github-pages" || !rPages.scriptsLoaded[0].includes("github.io") || rPages.state.hashCheck !== "ok") {
+    throw new Error("OTA 3B failed: " + JSON.stringify(rPages.state) + " " + JSON.stringify(rPages.scriptsLoaded));
+  }
+  const cached3B = store3B.get("last-good");
+  if (!cached3B || cached3B.tag !== "v9.9.9-b1" || cached3B.code !== remoteJs || cached3B.sha256 !== remoteSha) {
+    throw new Error("OTA 3B: bundle verificado não foi salvo no cache IndexedDB");
   }
 
-  // 3C: GitHub Pages SSL fails -> automatic Sectigo failover (api.github.com + cdn.jsdelivr.net)
+  // 3C: GitHub Pages SSL fails -> automatic Sectigo failover (api.github.com + cdn.jsdelivr.net, hash do manifest da tag)
   const rSectigo = await testOtaLoaderScenario("ota-sectigo-failover", {
     xhrResponder: (url) => {
       if (url.includes("github.io")) return { ok: false, status: 0 }; // simulates LG 2017 without Let's Encrypt root
       if (url.includes("api.github.com")) return { ok: true, json: { tag_name: "v9.9.9-b2", body: "Sectigo OK!" } };
+      if (url.includes("@v9.9.9-b2/ota/manifest.json")) return { ok: true, json: { version: "9.9.9", build: 2, tag: "v9.9.9-b2", sha256: remoteSha } };
+      if (url.includes("cdn.jsdelivr.net") && url.includes("saimo-tv.js")) return { ok: true, text: remoteJs };
       return { ok: false, status: 404 };
     },
-    scriptBehavior: (s, sb) => { sb.__saimoTVIniciado = true; s.onload && s.onload(); }
+    scriptBehavior: boots
   });
   if (rSectigo.state.mode !== "ota" || rSectigo.state.sourceMirror !== "jsdelivr" || !rSectigo.scriptsLoaded[0].includes("cdn.jsdelivr.net")) {
-    throw new Error("OTA 3C Sectigo failover failed: " + JSON.stringify(rSectigo));
+    throw new Error("OTA 3C Sectigo failover failed: " + JSON.stringify(rSectigo.state) + " " + JSON.stringify(rSectigo.scriptsLoaded));
   }
 
   // 3D: Offline -> instant local fallback
   const rOff = await testOtaLoaderScenario("offline", {
     xhrResponder: () => ({ ok: false, status: 0 }),
-    scriptBehavior: (s, sb) => { sb.__saimoTVIniciado = true; s.onload && s.onload(); }
+    scriptBehavior: boots
   });
   if (rOff.state.mode !== "local-offline" || rOff.scriptsLoaded[0] !== "./saimo-tv.js") {
     throw new Error("OTA 3D offline failed: " + JSON.stringify(rOff));
@@ -589,14 +642,94 @@ function testOtaLoaderScenario(name, { xhrResponder, scriptBehavior, initialBadT
   // 3E: Bad tag previously marked -> skips broken remote build immediately
   const rSkipBad = await testOtaLoaderScenario("skip-bad-tag", {
     initialBadTag: "v9.9.9-b9",
-    xhrResponder: () => ({ ok: true, json: { version: "9.9.9", build: 9, tag: "v9.9.9-b9" } }),
-    scriptBehavior: (s, sb) => { sb.__saimoTVIniciado = true; s.onload && s.onload(); }
+    xhrResponder: () => ({ ok: true, json: { version: "9.9.9", build: 9, tag: "v9.9.9-b9", sha256: remoteSha } }),
+    scriptBehavior: boots
   });
   if (rSkipBad.state.mode !== "local-rollback" || rSkipBad.scriptsLoaded[0] !== "./saimo-tv.js") {
     throw new Error("OTA 3E skip-bad-tag failed: " + JSON.stringify(rSkipBad));
   }
 
-  console.log("  PASS Gate 3: Up-to-date local, GitHub Pages OTA, Sectigo CDN failover, Offline fallback, Anti-brick skip");
+  // 3F: SHA-256 divergente em todos os espelhos -> nada remoto é executado
+  const rTampered = await testOtaLoaderScenario("hash-mismatch", {
+    xhrResponder: (url) => url.includes("saimo-tv.js")
+      ? { ok: true, text: remoteJs + "\nwindow.__evil = true;" }
+      : { ok: true, json: { version: "9.9.9", build: 3, tag: "v9.9.9-b3", sha256: remoteSha } },
+    scriptBehavior: boots
+  });
+  if (rTampered.state.mode !== "local-fallback" || rTampered.scriptsLoaded.length !== 1 || rTampered.scriptsLoaded[0] !== "./saimo-tv.js") {
+    throw new Error("OTA 3F hash mismatch failed: " + JSON.stringify(rTampered.state) + " " + JSON.stringify(rTampered.scriptsLoaded));
+  }
+
+  // 3G: Manifest sem SHA-256 -> OTA ignorado por segurança
+  const rNoHash = await testOtaLoaderScenario("no-hash", {
+    xhrResponder: (url) => url.includes("saimo-tv.js")
+      ? { ok: true, text: remoteJs }
+      : (url.includes("@v9.9.9-b4/") ? { ok: false, status: 404 } : { ok: true, json: { version: "9.9.9", build: 4, tag: "v9.9.9-b4" } }),
+    scriptBehavior: boots
+  });
+  if (rNoHash.state.status !== "no-hash" || rNoHash.scriptsLoaded[0] !== "./saimo-tv.js") {
+    throw new Error("OTA 3G no-hash failed: " + JSON.stringify(rNoHash.state));
+  }
+
+  // 3H: Nova tag marcada como ruim -> volta para a última versão boa do cache (não para o .ipk antigo)
+  const goodCache = () => new Map([["last-good", { version: "9.9.9", build: 1, tag: "v9.9.9-b1", notes: "", sha256: remoteSha, code: remoteJs, savedAt: 1 }]]);
+  const rCacheRollback = await testOtaLoaderScenario("cache-rollback", {
+    idbStore: goodCache(),
+    initialBadTag: "v9.9.9-b5",
+    xhrResponder: () => ({ ok: true, json: { version: "9.9.9", build: 5, tag: "v9.9.9-b5", sha256: remoteSha } }),
+    scriptBehavior: boots
+  });
+  if (rCacheRollback.state.mode !== "ota-cache" || rCacheRollback.state.activeTag !== "v9.9.9-b1") {
+    throw new Error("OTA 3H cache rollback failed: " + JSON.stringify(rCacheRollback.state));
+  }
+
+  // 3I: Offline com cache -> abre a última versão boa
+  const rCacheOffline = await testOtaLoaderScenario("cache-offline", {
+    idbStore: goodCache(),
+    xhrResponder: () => ({ ok: false, status: 0 }),
+    scriptBehavior: boots
+  });
+  if (rCacheOffline.state.mode !== "ota-cache" || rCacheOffline.state.activeTag !== "v9.9.9-b1") {
+    throw new Error("OTA 3I cache offline failed: " + JSON.stringify(rCacheOffline.state));
+  }
+
+  // 3J: Mesma tag já no cache -> não baixa de novo
+  const rCacheHit = await testOtaLoaderScenario("cache-hit", {
+    idbStore: goodCache(),
+    xhrResponder: (url) => url.includes("saimo-tv.js") ? { ok: false, status: 500 } : { ok: true, json: { version: "9.9.9", build: 1, tag: "v9.9.9-b1", sha256: remoteSha } },
+    scriptBehavior: boots
+  });
+  if (rCacheHit.state.mode !== "ota-cache" || rCacheHit.state.hashCheck !== "ok (cache)") {
+    throw new Error("OTA 3J cache hit failed: " + JSON.stringify(rCacheHit.state));
+  }
+
+  // 3K: Cache adulterado -> descartado, cai para o .ipk
+  const badCache = goodCache(); badCache.get("last-good").code += "//x";
+  const rCacheTampered = await testOtaLoaderScenario("cache-tampered", {
+    idbStore: badCache,
+    xhrResponder: () => ({ ok: false, status: 0 }),
+    scriptBehavior: boots
+  });
+  if (rCacheTampered.state.mode !== "local-offline" || rCacheTampered.scriptsLoaded[0] !== "./saimo-tv.js") {
+    throw new Error("OTA 3K cache tampered failed: " + JSON.stringify(rCacheTampered.state));
+  }
+
+  // 3L: OTA verificado que quebra ao iniciar -> watchdog marca a tag e faz rollback
+  const rCrash = await testOtaLoaderScenario("boot-crash", {
+    waitMs: 900,
+    xhrResponder: (url) => url.includes("saimo-tv.js")
+      ? { ok: true, text: remoteJs }
+      : { ok: true, json: { version: "9.9.9", build: 6, tag: "v9.9.9-b6", sha256: remoteSha } },
+    scriptBehavior: (s, sb, fireError) => {
+      if (s.src === "./saimo-tv.js") { sb.__saimoTVIniciado = true; s.onload && s.onload(); return; }
+      fireError("TypeError: boom");
+    }
+  });
+  if (rCrash.lsData["saimo_ota_bad_tag_v1"] !== "v9.9.9-b6" || rCrash.state.mode !== "local-rollback") {
+    throw new Error("OTA 3L boot crash rollback failed: " + JSON.stringify(rCrash.state) + " " + JSON.stringify(rCrash.lsData));
+  }
+
+  console.log("  PASS Gate 3: Up-to-date local, GitHub Pages OTA, Sectigo CDN failover, Offline fallback, Anti-brick skip, SHA-256, cache/rollback, boot-crash watchdog");
   console.log("\nALL OTA QUALITY GATES PASSED 100%!");
   process.exit(0);
 })().catch(err => {
