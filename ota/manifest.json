@@ -1,12 +1,12 @@
 {
   "version": "3.5.12",
-  "build": 1,
-  "tag": "v3.5.12-b1",
+  "build": 2,
+  "tag": "v3.5.12-b2",
   "file": "saimo-tv.js",
-  "sha256": "ca08ac0285b3bbf6443471eade688d878e58509f58e597cbb7520e9c1b1c03eb",
-  "size": 1376555,
+  "sha256": "6bc0fb1050d23aa3ab2f722e1a3f87d377aa91ad9f23fff945cfd5877eb37313",
+  "size": 1382038,
   "officialSha256": "11620b8fea1f716190ab57f66193ccd5cf6da53773bfcf6bc6f449eeb63f7159",
-  "updatedAt": "2026-12-08T18:59:06Z",
+  "updatedAt": "2026-12-13T11:38:02Z",
   "repo": "alex000111/saimo-tv-lg2017-ota",
   "notes": "## Saimo TV 3.5.12\n\n**Filtros à vista no On Demand (todos os apps e site)**\n- Gênero, ano, idade, nota, país, coleção, assistidos e ordem agora ficam no alto do On Demand. Escolher um abre o acervo inteiro (filmes e séries juntos) já filtrado; na grade, todos os filtros continuam no alto.\n- TV Box e celular: fileira **Filtrar o acervo** no topo e fileira **Coleções** (Marvel, DC, Star Wars, Pixar, Netflix...) logo abaixo das categorias, com colagem e quantos títulos tem.\n- Mac: barra de filtros no alto do On Demand e fileira Coleções. Windows e Linux: barra de filtros no alto do On Demand.\n- Filtro **País** passou a funcionar (antes voltava vazio).\n\n**Correções**\n- TV Box: escolher uma coleção na grade travava e voltava para o On Demand. Corrigido; os filtros da grade não engasgam mais a tela.\n- TV Box de 2 GB (ex.: Aquário STV-3000 Plus): abrir o guia de programação de canal em canal podia congelar o aparelho. O canal agora para enquanto o guia está aberto e volta ao sair (ou toca o canal escolhido nele), e o buffer do ao vivo ficou mais leve nesses aparelhos.\n- Mac: filme assistido no Roku que aparecia como \"T1 E1\" no Continuar assistindo volta a ser filme."
 }
