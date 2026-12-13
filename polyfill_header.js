@@ -384,6 +384,35 @@
     g.HTMLCollection.prototype.forEach = Array.prototype.forEach;
   }
 
+  /* 7b. NodeList/HTMLCollection iteráveis (Chromium < 51): sem isso, [...el.querySelectorAll()] e
+     for..of compilados pelo Babel lançam "Invalid attempt to spread non-iterable instance".
+     Era o que impedia a ficha de ligar a navegação (temporadas/episódios eram pulados). */
+  (function () {
+    var esIter = function () {
+      var self = this, i = 0;
+      return {
+        next: function () {
+          return i < self.length ? { value: self[i++], done: false } : { value: undefined, done: true };
+        }
+      };
+    };
+    var hasSym = typeof g.Symbol === "function" && typeof g.Symbol.iterator !== "undefined";
+    var arrIter = hasSym && Array.prototype[g.Symbol.iterator] ? Array.prototype[g.Symbol.iterator] : esIter;
+    var nomes = ["NodeList", "HTMLCollection", "DOMTokenList", "NamedNodeMap", "FileList", "StyleSheetList", "CSSRuleList", "TouchList"];
+    for (var k = 0; k < nomes.length; k++) {
+      var C = g[nomes[k]];
+      if (!C || !C.prototype) continue;
+      try {
+        if (hasSym && !C.prototype[g.Symbol.iterator]) {
+          Object.defineProperty(C.prototype, g.Symbol.iterator, { value: arrIter, configurable: true, writable: true });
+        }
+        if (!C.prototype["@@iterator"]) {
+          Object.defineProperty(C.prototype, "@@iterator", { value: esIter, configurable: true, writable: true });
+        }
+      } catch (e) {}
+    }
+  })();
+
   /* Ensure classList.toggle supports the 2nd boolean argument (force) */
   try {
     if (typeof document !== "undefined" && typeof g.DOMTokenList !== "undefined") {
