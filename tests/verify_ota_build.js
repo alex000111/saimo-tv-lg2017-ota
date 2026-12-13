@@ -470,6 +470,9 @@ function testOtaLoaderScenario(name, { xhrResponder, scriptBehavior, initialBadT
     return arr.join(",") + "|" + visto.join(",");
   })()`, env38.ctx);
   if (nlOk !== "a,b|a,b") throw new Error("NodeList não iterável no Chromium 38: " + nlOk);
+  if (!patchedCode.includes(".tv-rail-eps .tv-card{-webkit-flex:0 0 424px!important;flex:0 0 424px!important;width:424px!important")) {
+    throw new Error("CSS do card de episódio (largura 424px) ausente: contorno de foco fica menor que a imagem");
+  }
   console.log("  PASS Gate 1: Chromium 38 boot, 17 screens, scale(0.666667,0.666667), video.play() Promise, NodeList iterável");
 
   console.log("=== [GATE 2] CORE LG 2017 FEATURES & REGRESSION SUITE ===");

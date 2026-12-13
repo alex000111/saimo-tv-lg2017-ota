@@ -2000,6 +2000,10 @@ def patch_js_code(code, polyfill_header, app_version="3.5.6", ota_build=1, stric
             ".tv-btn-ver-active.nav-focused{background:#fff!important;color:#0b0e14!important;border-color:#fff!important}"
             ".tv-category-chips{flex-wrap:nowrap!important;overflow:hidden!important}"
             ".tv-filtros{padding:0 70px 20px!important}"
+            # Episódios: o card base tem flex:0 0 272px, que ganha do width:400px -> imagem de 400px vazava do
+            # contorno de foco e encostava no card seguinte. 424 = 400 (imagem) + 2x8 (padding) + 2x4 (borda)
+            ".tv-rail-eps .tv-card{-webkit-flex:0 0 424px!important;flex:0 0 424px!important;width:424px!important;max-width:424px!important}"
+            ".tv-rail-eps .tv-card-poster-wrap{width:400px!important;height:225px!important;border-radius:16px!important;overflow:hidden!important}"
         )
         if "/*$vite$:1*/" in code:
             code = code.replace("/*$vite$:1*/", EXTRA_UI_CSS + "/*$vite$:1*/", 1)
