@@ -1,12 +1,12 @@
 {
   "version": "3.5.13",
-  "build": 2,
-  "tag": "v3.5.13-b2",
+  "build": 3,
+  "tag": "v3.5.13-b3",
   "file": "saimo-tv.js",
-  "sha256": "ca424d5b271306a2e102a726a307988fc21ac47f612a32191aa8b0fa0bdce2f9",
-  "size": 1391429,
+  "sha256": "509e0552ddebe0b29c3ee382ca4c7363753fa389d406555202984f7307400356",
+  "size": 1394293,
   "officialSha256": "5c251de6b7e8e34f967ec0dd264bcc48e150fd532fd76be62f7b18b390578500",
-  "updatedAt": "2026-12-13T16:13:14Z",
+  "updatedAt": "2026-12-13T16:24:17Z",
   "repo": "alex000111/saimo-tv-lg2017-ota",
   "notes": "## Saimo TV 3.5.13\n\n**Novidades**\n- **Filtro Origem** em todos os apps: filtre o On Demand pelo que você colocou — só o acervo do Saimo, só uma das suas listas ou só um dos seus addons.\n- **Transmitir para TVs da rede (DLNA)** no Mac, no celular e no Windows: Samsung, LG, Sony e outras aparecem junto do Chromecast.\n- **Busca por ator ou diretor** no Windows/Linux, como nos outros apps.\n- **Mac muito mais leve**: o On Demand não congela mais ao abrir, e entrar num filme e voltar é imediato.\n\n**Correções**\n- Samsung/LG: o conteúdo adulto aparece logo depois de liberar com a senha, e os números do controle funcionam no campo de senha.\n- Samsung/LG: filmes de listas .m3u comuns agora vão para o On Demand (antes caíam nos canais).\n- Windows: dá para chegar às categorias de canais depois de Notícias (setas ‹ › e ←/→), e a categoria escolhida fica marcada.\n- Roku (loja): listas do Saimo, addons e Debrid também na versão da loja, com sincronia."
 }
