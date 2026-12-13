@@ -269,7 +269,7 @@ function __initSaimoConnectLG() {{
       if (ui.hasUpdate) {{
         return "Nova v" + ui.latest + " pronta! OK para aplicar agora (OTA)";
       }}
-      if (otaSt && otaSt.mode === "ota") {{
+      if (otaSt && (otaSt.mode === "ota" || otaSt.mode === "ota-cache")) {{
         return "v" + ui.current + " \\xB7 OTA ativo \\u2713 (Base IPK v" + otaSt.baseVersion + ")";
       }}
       if (otaSt && otaSt.mode === "local-offline") {{
@@ -646,8 +646,112 @@ function __initSaimoConnectLG() {{
     }}
   }}
 
+  /* Envia mensagens da TV para o serviço local (WebSocket ou, sem ele, barramento Luna) */
+  function sendToService(obj) {{
+    if (ws && ws.readyState === 1) {{
+      try {{ ws.send(JSON.stringify(obj)); return; }} catch (e) {{}}
+    }}
+    try {{
+      var BC = window.WebOSServiceBridge || window.PalmServiceBridge;
+      if (typeof BC === "function") new BC().call("luna://br.com.saimo.tv.service/state", JSON.stringify(obj));
+    }} catch (e) {{}}
+  }}
+
+  /* Pareamento: um celular novo só controla a TV depois de aprovado no controle remoto */
+  var pairQueue = [];
+  var pairEl = null;
+  var pairCur = null;
+  var pairChoice = 0;
+  var pairTimer = null;
+
+  function pairEsc(v) {{
+    return String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }}
+
+  function renderPair() {{
+    if (!pairEl || !pairCur) return;
+    var nome = pairCur.name ? ("<b>" + pairEsc(pairCur.name) + "</b> (" + pairEsc(pairCur.ip) + ")") : ("o aparelho <b>" + pairEsc(pairCur.ip) + "</b>");
+    var btn = function(i, txt) {{
+      var on = pairChoice === i;
+      return "<span style='display:inline-block;min-width:220px;text-align:center;padding:14px 26px;margin:0 12px;border-radius:12px;font-weight:bold;" +
+        (on ? "background:#fff;color:#0b0e14;" : "background:rgba(255,255,255,.08);color:#fff;border:2px solid rgba(255,255,255,.35);") + "'>" + txt + "</span>";
+    }};
+    pairEl.innerHTML =
+      "<div style='font-size:34px;font-weight:bold;color:#4fe3d0;margin-bottom:14px'>Novo celular quer controlar a TV</div>" +
+      "<div style='font-size:26px;line-height:1.4;margin-bottom:30px'>Permitir que " + nome + " use o Saimo Connect?<br>" +
+      "<span style='color:rgba(255,255,255,.6);font-size:22px'>Ele poderá trocar de canal, tocar vídeos e mudar listas e addons.</span></div>" +
+      "<div>" + btn(0, "Permitir") + btn(1, "Recusar") + "</div>";
+  }}
+
+  function closePair() {{
+    if (pairTimer) {{ clearTimeout(pairTimer); pairTimer = null; }}
+    try {{ if (pairEl && pairEl.parentNode) pairEl.parentNode.removeChild(pairEl); }} catch (e) {{}}
+    pairEl = null;
+    pairCur = null;
+    if (pairQueue.length) setTimeout(function() {{ showNextPair(); }}, 300);
+  }}
+
+  function decidePair(allow) {{
+    if (!pairCur) return;
+    sendToService({{ t: "pairDecision", ip: pairCur.ip, allow: !!allow }});
+    closePair();
+  }}
+
+  function showNextPair() {{
+    if (pairEl || !pairQueue.length || !document.body) return;
+    pairCur = pairQueue.shift();
+    pairChoice = 1;
+    pairEl = document.createElement("div");
+    pairEl.id = "saimo-lg-pair";
+    pairEl.style.cssText = "position:absolute;left:260px;right:260px;top:300px;z-index:100001;background:rgba(10,14,22,0.97);border:3px solid #4fe3d0;border-radius:18px;padding:40px 48px;color:#fff;text-align:center;box-shadow:0 12px 50px rgba(0,0,0,.75);";
+    document.body.appendChild(pairEl);
+    renderPair();
+    pairTimer = setTimeout(function() {{ closePair(); }}, 60000);
+  }}
+
+  function onPairRequest(msg) {{
+    var ip = String(msg.ip || "");
+    if (!ip) return;
+    var name = String(msg.name || "").slice(0, 60);
+    if (pairCur && pairCur.ip === ip) {{
+      if (name) {{ pairCur.name = name; renderPair(); }}
+      return;
+    }}
+    for (var i = 0; i < pairQueue.length; i++) {{
+      if (pairQueue[i].ip === ip) {{ if (name) pairQueue[i].name = name; return; }}
+    }}
+    pairQueue.push({{ ip: ip, name: name }});
+    showNextPair();
+  }}
+
+  window.addEventListener("keydown", function(ev) {{
+    if (!pairEl) return;
+    var k = ev.keyCode || ev.which || 0;
+    if (k === 37 || k === 39) {{ pairChoice = pairChoice === 0 ? 1 : 0; renderPair(); }}
+    else if (k === 13) {{ decidePair(pairChoice === 0); }}
+    else if (k === 461 || k === 27 || k === 8) {{ decidePair(false); }}
+    try {{ ev.preventDefault(); ev.stopPropagation(); if (ev.stopImmediatePropagation) ev.stopImmediatePropagation(); }} catch (e) {{}}
+  }}, true);
+
+  /* Aviso único: controle parental ainda com a senha de fábrica */
+  setTimeout(function() {{
+    try {{
+      if (localStorage.getItem("saimo-parental-senha") || localStorage.getItem("saimo_lg_aviso_pin_v1")) return;
+      localStorage.setItem("saimo_lg_aviso_pin_v1", String(Date.now()));
+      var scr = ({S} && {S}.currentScreen) || "home";
+      if (scr === "player" || scr === "live") return;
+      var aviso = document.createElement("div");
+      aviso.id = "saimo-lg-pin-aviso";
+      aviso.style.cssText = "position:absolute;right:48px;bottom:40px;z-index:9999;pointer-events:none;background:rgba(14,20,32,0.95);border:2px solid #f5c542;color:#fff;padding:18px 26px;border-radius:14px;font-size:24px;line-height:1.35;box-shadow:0 8px 30px rgba(0,0,0,0.65);max-width:760px;";
+      aviso.innerHTML = "<strong style='color:#f5c542'>Dica de seguran\xE7a</strong><br>O controle parental ainda usa a senha de f\xE1brica (0000). Troque em <b>Ajustes \u2192 Trocar a senha</b>.";
+      document.body && document.body.appendChild(aviso);
+      setTimeout(function() {{ if (aviso.parentNode) aviso.parentNode.removeChild(aviso); }}, 12000);
+    }} catch (e) {{}}
+  }}, 20000);
+
   function handleCommand(msg) {{
     if (!msg || typeof msg !== "object") return;
+    if (msg.t === "pairRequest") {{ onPairRequest(msg); return; }}
     var now = Date.now();
     var h = JSON.stringify(msg);
     if (h === lastCmdHash && now - lastCmdTime < 120) return;
@@ -741,6 +845,10 @@ function __initSaimoConnectLG() {{
           }} catch (e) {{}}
         }};
         bridge.call("luna://br.com.saimo.tv.service/start", JSON.stringify({{ subscribe: true }}));
+        try {{
+          var capsBridge = new BridgeClass();
+          capsBridge.call("luna://br.com.saimo.tv.service/state", JSON.stringify({{ t: "caps", pairUi: true }}));
+        }} catch (e2) {{}}
       }}
     }} catch (e) {{}}
   }}
@@ -750,7 +858,10 @@ function __initSaimoConnectLG() {{
     try {{
       if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
       ws = new WebSocket("ws://127.0.0.1:8999/?role=tv");
-      ws.onopen = function() {{ pushStateToService(); }};
+      ws.onopen = function() {{
+        try {{ ws.send(JSON.stringify({{ t: "caps", pairUi: true }})); }} catch (e) {{}}
+        pushStateToService();
+      }};
       ws.onmessage = function(evt) {{
         try {{ handleCommand(JSON.parse(evt.data)); }} catch (e) {{}}
       }};
@@ -1898,6 +2009,22 @@ def patch_js_code(code, polyfill_header, app_version="3.5.6", ota_build=1, stric
         code = code.replace("position:absolute;inset:0;", "position:absolute;top:0;right:0;bottom:0;left:0;inset:0;")
         return ("ok", f"{var_count} CSS vars protegidas + EXTRA_UI_CSS")
     run_patch("css_chrome38_fallbacks", 1, _p_css_chrome38, hints=["/*$vite$:1*/", ".tv-menu-global"])
+
+    # 11b. Memória da TV: fundos do TMDB em w1280 (a tela é 1280x720) e buffer HLS mais leve
+    def _p_lg_memory():
+        nonlocal code
+        n_img = code.count('"https://image.tmdb.org/t/p/original"')
+        code = code.replace('"https://image.tmdb.org/t/p/original"', '"https://image.tmdb.org/t/p/w1280"')
+        code, n_hls = re.subn(
+            r'backBufferLength:([^?,;]{1,80})\?15:60,maxBufferSize:30\*1e3\*1e3,maxBufferLength:20,',
+            r'backBufferLength:\1?10:20,maxBufferSize:20*1e3*1e3,maxBufferLength:20,maxMaxBufferLength:30,',
+            code,
+        )
+        if n_img == 0 and n_hls == 0:
+            raise PatchError("lg_memory_tuning", "Nem a URL TMDB original nem a config HLS foram encontradas!", tier=2, hints=["t/p/original", "backBufferLength", "maxBufferSize"])
+        print(f"[OK] Memória LG: {n_img} URL(s) TMDB original -> w1280, {n_hls} config(s) HLS mais leves.")
+        return ("ok", f"tmdb_original={n_img}, hls={n_hls}")
+    run_patch("lg_memory_tuning", 2, _p_lg_memory, hints=["t/p/original", "backBufferLength", "maxBufferSize"])
 
     # 12. Inject Saimo Connect Receiver Bridge + Auto-Update Checker right before boot entry function
     def _p_boot_bridge():
