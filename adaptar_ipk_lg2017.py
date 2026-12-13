@@ -2010,6 +2010,39 @@ def patch_js_code(code, polyfill_header, app_version="3.5.6", ota_build=1, stric
         return ("ok", f"{var_count} CSS vars protegidas + EXTRA_UI_CSS")
     run_patch("css_chrome38_fallbacks", 1, _p_css_chrome38, hints=["/*$vite$:1*/", ".tv-menu-global"])
 
+    # 11a0. Diagnóstico: registro de rede (TMDB/listas/addons) e erros com pilha + correção do onerror das imagens
+    def _p_lg_diag():
+        nonlocal code
+        helper = (
+            'window.__saimoDiag=window.__saimoDiag||{net:[],err:[]};'
+            '(function(){var D=window.__saimoDiag;'
+            'var curto=function(u){try{var m=/^https?:\\/\\/([^\\/?#]+)([^?#]*)/.exec(String(u));if(!m)return String(u).slice(0,60);'
+            'var p=m[2].split("/");return m[1].replace(/^www\\./,"")+"/"+p.slice(-2).join("/");}catch(x){return"";}};'
+            'D.curto=curto;'
+            'var push=function(a,o,max){a.push(o);while(a.length>max)a.shift();};'
+            'D.addNet=function(o){push(D.net,o,30);};'
+            'D.wrap=function(){var orig=window.fetch;'
+            'if(typeof orig==="function"&&!orig.__saimoDiag){'
+            'var wrapped=function(u,opt){var t0=Date.now(),url=typeof u==="string"?u:(u&&u.url)||"";'
+            'var rec={u:curto(url),full:/themoviedb|strem|\\.txt|manifest|stream\\//.test(url),st:"...",ms:0,t:t0};'
+            'if(rec.full)D.addNet(rec);'
+            'return orig.apply(this,arguments).then(function(r){rec.st=r?r.status:"?";rec.ms=Date.now()-t0;return r;},function(e){rec.st="ERRO "+(e&&e.message?e.message:e);rec.ms=Date.now()-t0;throw e;});};'
+            'wrapped.__saimoDiag=!0;window.fetch=wrapped;}};D.wrap();setTimeout(D.wrap,0);'
+            'window.addEventListener("error",function(ev){try{'
+            'var st=ev&&ev.error&&ev.error.stack?String(ev.error.stack).split("\\n").slice(1,3).map(function(l){return l.replace(/^\\s*at\\s*/,"").replace(/file:\\/\\/\\/[^\\s)]*\\//,"");}).join(" < "):"";'
+            'push(D.err,{m:String(ev&&ev.message||"erro").slice(0,140),s:st.slice(0,220),f:(ev&&ev.filename?String(ev.filename).split("/").pop():"")+":"+(ev&&ev.lineno||0)+":"+(ev&&ev.colno||0),t:Date.now()},8);'
+            '}catch(x){}});'
+            '})();'
+        )
+        code = code.replace(f'var {H}=function(){{', helper + f'var {H}=function(){{', 1)
+        old_cp = "var p=this.parentNode.querySelector('.tv-card-placeholder');if(p)p.style.display='flex'"
+        new_cp = "var p=this.parentNode&&this.parentNode.querySelector('.tv-card-placeholder');if(p)p.style.display='flex'"
+        n_cp = code.count(old_cp)
+        code = code.replace(old_cp, new_cp)
+        print(f"[OK] Diagnóstico LG (rede + erros com pilha); onerror das imagens protegido ({n_cp}).")
+        return ("ok", f"diag + onerror={n_cp}")
+    run_patch("lg_diag", 2, _p_lg_diag, hints=["tv-card-placeholder"])
+
     # 11a. Ficha: carregamento em paralelo (sinopse/elenco/parecidos e fontes aparecem assim que cada parte chega)
     def _p_ficha_parallel():
         nonlocal code
@@ -2038,8 +2071,30 @@ def patch_js_code(code, polyfill_header, app_version="3.5.6", ota_build=1, stric
             f'if(idx>=0)setTimeout(function(){{if(!_ok())return;var el=_t.actionsContainer.children[idx];el&&{W}.focus(el);}},40);'
             '};'
             'var _elenco=function(){' + cast_js + ';};'
+            # Linha de diagnóstico da ficha (só aparece quando algo falha)
+            'var _D=window.__saimoDiag||{net:[],err:[]};_D.wrap&&_D.wrap();var _t0=Date.now();var _info={tmdb:"aguardando",ep:"",ad:""};'
+            'var _seg=function(ms){return(ms/1e3).toFixed(1).replace(".",",")+" s";};'
+            'var _netDe=function(re){var out=[];for(var k=0;k<_D.net.length;k++){var r=_D.net[k];if(r.t>=_t0-50&&re.test(r.u))out.push(r.u+" \u2192 "+r.st+(r.ms?" ("+_seg(r.ms)+")":""));}return out.slice(-3).join(" | ");};'
+            'var _dbg=function(forcar){if(!_ok())return;try{'
+            'var el=_t.element.querySelector("#ficha-lg-debug");'
+            'var falhou=forcar||!e.overview||(e.isSeries&&_info.ep&&(!e.seasons||!e.seasons.length));'
+            'var ultErr=null;for(var k=_D.err.length-1;k>=0;k--){if(_D.err[k].t>=_t0-2e3){ultErr=_D.err[k];break;}}'
+            'if(!falhou&&!ultErr){el&&(el.style.display="none");return;}'
+            'if(!el){el=document.createElement("div");el.id="ficha-lg-debug";'
+            'el.style.cssText="margin-top:10px;font-size:18px;line-height:1.4;color:rgba(255,220,120,.9);font-family:monospace;white-space:pre-wrap;max-width:1200px;";'
+            '_t.synopsisEl.parentNode&&_t.synopsisEl.parentNode.insertBefore(el,_t.synopsisEl.nextSibling);}'
+            'var L=["Diagn\xF3stico ("+_seg(Date.now()-_t0)+"): TMDB "+_info.tmdb+" \xB7 tmdbId "+(e.tmdbId||"-")+" \xB7 imdb "+(e.imdbId||"-")+" \xB7 sinopse "+(e.overview?e.overview.length+" letras":"vazia")];'
+            'var nt=_netDe(/themoviedb/);nt&&L.push("  rede TMDB: "+nt);'
+            'if(e.isSeries)L.push("  epis\xF3dios: "+(_info.ep||"aguardando")+(e.lista?" \xB7 lista":"")+(e.addonMetaId?" \xB7 addon "+e.addonMetaId:""));'
+            'var nl=_netDe(/series-|filmes-|indice/);nl&&L.push("  lista: "+nl);'
+            '_info.ad&&L.push("  addons: "+_info.ad);'
+            'ultErr&&L.push("  erro: "+ultErr.m+" @ "+(ultErr.s||ultErr.f));'
+            'el.textContent=L.join("\\n");el.style.display="block";'
+            '}catch(x){}};'
+            'setTimeout(function(){_dbg(!1);},12e3);'
             # 1. TMDB -> sinopse, selos, elenco e parecidos imediatamente
-            f'var pT=Promise.resolve().then(function(){{return {H}.fetchTMDBDetails(e);}}).catch(_log).then(function(){{'
+            f'var pT=Promise.resolve().then(function(){{return {H}.fetchTMDBDetails(e);}}).then(function(){{_info.tmdb="ok";}},function(x){{_info.tmdb="erro: "+(x&&x.message?x.message:x);_log(x);}}).then(function(){{'
+            '_info.tmdb==="ok"&&!e.overview&&(_info.tmdb="sem sinopse");_info.tmdb+=" ("+_seg(Date.now()-_t0)+")";'
             'if(!_ok())return;'
             'try{e.backdrop&&(_t.backdropEl.src=e.backdrop),e.overview&&(_t.synopsisEl.textContent=e.overview),_t.renderBadges(e),_t.renderExtras(e);}catch(x){_log(x);}'
             'try{_elenco.call(_t);}catch(x){_log(x);}'
@@ -2048,11 +2103,12 @@ def patch_js_code(code, polyfill_header, app_version="3.5.6", ota_build=1, stric
             'if(e.isSeries){'
             # Séries: episódios dependem dos IDs do TMDB (addons), então continuam depois dele
             f'return pT.then(function(){{if(!_ok())return;return {H}.resolveSeriesEpisodes(e);}})'
-            f'.then(function(){{if(!_ok())return;if((!e.seasons||e.seasons.length===0)&&{AD}.hasEnabled())return {AD}.resolveSeriesEpisodes(e);}})'
-            '.then(function(){if(!_ok())return;'
+            '.then(function(){_info.ep="listas: "+(e.seasons&&e.seasons.length?e.seasons.length+" temporada(s)":"nada")+" ("+_seg(Date.now()-_t0)+")";},function(x){_info.ep="listas: erro "+(x&&x.message?x.message:x);})'
+            f'.then(function(){{if(!_ok())return;if((!e.seasons||e.seasons.length===0)&&{AD}.hasEnabled()){{_info.ad="buscando epis\xF3dios...";return {AD}.resolveSeriesEpisodes(e).then(function(){{_info.ad=(e.seasons&&e.seasons.length?e.seasons.length+" temporada(s)":"nada")+" ("+_seg(Date.now()-_t0)+")";}},function(x){{_info.ad="erro "+(x&&x.message?x.message:x);}});}}if(!{AD}.hasEnabled())_info.ad=_info.ad||"nenhum ativo";}})'
+            '.then(function(){if(!_ok())return;_dbg(!1);'
             'e.overview&&(_t.synopsisEl.textContent=e.overview),e.backdrop&&_t.backdropEl.src!==e.backdrop&&(_t.backdropEl.src=e.backdrop);'
             '_t.currentSeasonIdx=_t.indicesDoProgresso(e)[0];_t.renderSeasonsAndEpisodes(e);_t.buscarImagensDaTemporada(e,_t.currentSeasonIdx);'
-            '_botoes();_t.ligarNavegacao();}).catch(_log);'
+            '_botoes();_t.ligarNavegacao();_dbg(!1);}).catch(function(x){_log(x);_info.ep+=" \xB7 falha: "+(x&&x.message?x.message:x);_dbg(!0);});'
             '}'
             # Filmes: fontes das listas em paralelo com o TMDB -> botões (Dublado/Legendado) assim que chegam
             f'var pS=Promise.resolve().then(function(){{return {H}.resolveMovieSources(e);}}).catch(function(x){{_log(x);return e.sources||[];}});'
@@ -2067,8 +2123,10 @@ def patch_js_code(code, polyfill_header, app_version="3.5.6", ota_build=1, stric
             'st=st||[];var all=list.slice();'
             'for(var n=0;n<st.length;n++)all.indexOf(st[n].url)===-1&&all.push(st[n].url);'
             'e.addonStreams=st;e.sources=all;'
-            'if(_ok()&&st.length>0)_botoes();'
+            '_info.ad=st.length+" fonte(s) ("+_seg(Date.now()-_t0)+")";'
+            'if(_ok()&&st.length>0)_botoes();_dbg(!1);'
             '});}).catch(_log);'
+            'pT.then(function(){_dbg(!1);});'
             'return Promise.all([pT,pL,pA]);'
             '}}'
         )

@@ -580,6 +580,25 @@ function testOtaLoaderScenario(name, { xhrResponder, scriptBehavior, initialBadT
     ficha.currentItem = null;
     B.fetchTMDBDetails = keep.tmdb; B.resolveMovieSources = keep.src; AD.hasStreamAddons = keep.has; AD.resolveMediaStreams = keep.ms; ficha.renderSimilarTitles = keep.sim;
     console.log(`  PASS Ficha em paralelo (parecidos em ${simAt} ms; addons não bloqueiam)`);
+
+    if (!isDegraded("lg_diag")) {
+      // Série sem episódios -> linha de diagnóstico aparece na ficha
+      const keepS = { tmdb: B.fetchTMDBDetails, eps: B.resolveSeriesEpisodes, he: AD.hasEnabled };
+      const ser = { id: "s_Diag", title: "Diag Serie", letra: "D", isSeries: true, genres: [] };
+      B.fetchTMDBDetails = async (e) => { e.tmdbId = 77; };
+      B.resolveSeriesEpisodes = async () => {};
+      AD.hasEnabled = () => false;
+      ficha.currentItem = ser;
+      await ficha.loadFullDetails(ser);
+      await wait(20);
+      const dbg = ficha.element.querySelector("#ficha-lg-debug");
+      if (!dbg || dbg.style.display !== "block" || dbg.textContent.indexOf("listas: nada") < 0 || dbg.textContent.indexOf("sinopse vazia") < 0) {
+        throw new Error("Diagnóstico da ficha não apareceu: " + (dbg && dbg.textContent));
+      }
+      ficha.currentItem = null;
+      B.fetchTMDBDetails = keepS.tmdb; B.resolveSeriesEpisodes = keepS.eps; AD.hasEnabled = keepS.he;
+      console.log("  PASS Linha de diagnóstico da ficha (série sem episódios)");
+    }
   } else {
     console.log("  WARN Gate 2: ficha_parallel_load degraded/addons symbol not found (skipped)");
   }
