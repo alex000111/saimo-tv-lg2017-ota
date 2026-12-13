@@ -451,13 +451,26 @@ function testOtaLoaderScenario(name, { xhrResponder, scriptBehavior, initialBadT
 (async () => {
   console.log("=== [GATE 1] CHROMIUM 38 STRICT BOOT + 1280x720 GPU SCALE ===");
   const env38 = buildDOMEnv(38);
+  // Coleções DOM do Chromium 38 NÃO são iteráveis (sem Symbol.iterator) — reproduz a TV real
+  ["NodeList", "HTMLCollection", "DOMTokenList"].forEach((n) => {
+    vm.runInContext(`this.${n} = function ${n}() {};`, env38.ctx);
+  });
   vm.runInContext(patchedCode, env38.ctx);
   if (!env38.ctx.__saimoTVIniciado) throw new Error("Failed Chromium 38 boot!");
   const tr = env38.doc.body.style.transform;
   const playRet = env38.doc._byId["tv-video"].play();
   if (!tr.includes("scale(0.666667,0.666667)")) throw new Error("Bad scale transform: " + tr);
   if (!(playRet && typeof playRet.then === "function")) throw new Error("video.play() missing Promise polyfill!");
-  console.log("  PASS Gate 1: Chromium 38 boot, 17 screens, scale(0.666667,0.666667), video.play() Promise");
+  // [...el.querySelectorAll()] e for..of (Babel) sobre NodeList precisam funcionar no Chromium 38
+  const nlOk = vm.runInContext(`(function () {
+    var nl = Object.create(NodeList.prototype); nl[0] = "a"; nl[1] = "b"; nl.length = 2;
+    var arr = _toConsumableArray(nl), visto = [];
+    var it = _createForOfIteratorHelper(nl), st;
+    try { for (it.s(); !(st = it.n()).done;) visto.push(st.value); } finally { it.f(); }
+    return arr.join(",") + "|" + visto.join(",");
+  })()`, env38.ctx);
+  if (nlOk !== "a,b|a,b") throw new Error("NodeList não iterável no Chromium 38: " + nlOk);
+  console.log("  PASS Gate 1: Chromium 38 boot, 17 screens, scale(0.666667,0.666667), video.play() Promise, NodeList iterável");
 
   console.log("=== [GATE 2] CORE LG 2017 FEATURES & REGRESSION SUITE ===");
   const { ctx, sandbox, doc, winTarget, scheduledTimeouts } = buildDOMEnv(53);
