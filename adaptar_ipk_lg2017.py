@@ -2032,6 +2032,26 @@ def patch_js_code(code, polyfill_header, app_version="3.5.6", ota_build=1, stric
             'var st=ev&&ev.error&&ev.error.stack?String(ev.error.stack).split("\\n").slice(1,3).map(function(l){return l.replace(/^\\s*at\\s*/,"").replace(/file:\\/\\/\\/[^\\s)]*\\//,"");}).join(" < "):"";'
             'push(D.err,{m:String(ev&&ev.message||"erro").slice(0,140),s:st.slice(0,220),f:(ev&&ev.filename?String(ev.filename).split("/").pop():"")+":"+(ev&&ev.lineno||0)+":"+(ev&&ev.colno||0),t:Date.now()},8);'
             '}catch(x){}});'
+            'D.steps=D.steps||[];'
+            'D.mark=function(txt){var d=new Date();push(D.steps,(d.getHours()<10?"0":"")+d.getHours()+":"+(d.getMinutes()<10?"0":"")+d.getMinutes()+":"+(d.getSeconds()<10?"0":"")+d.getSeconds()+" "+String(txt).slice(0,120),25);};'
+            'D.addErr=function(x,onde){try{var st=x&&x.stack?String(x.stack).split("\\n").slice(1,4).map(function(l){return l.replace(/^\\s*at\\s*/,"").replace(/file:\\/\\/\\/[^\\s)]*\\//,"");}).join(" < "):"";'
+            'push(D.err,{m:"["+onde+"] "+String(x&&x.message||x).slice(0,140),s:st.slice(0,260),f:"",t:Date.now()},8);D.mark("ERRO em "+onde+": "+(x&&x.message||x));}catch(e2){}};'
+            # Tela avançada: Azul, Azul, Azul
+            'var seq=0,last=0,box=null;'
+            'var esc=function(v){return String(v==null?"":v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");};'
+            'var fechar=function(){try{box&&box.parentNode&&box.parentNode.removeChild(box);}catch(x){}box=null;};'
+            'var abrir=function(){if(box||!document.body)return;box=document.createElement("div");'
+            'box.style.cssText="position:absolute;left:40px;top:30px;right:40px;bottom:30px;z-index:100002;background:rgba(6,9,15,.97);border:2px solid #f5c542;border-radius:14px;padding:22px 28px;color:#fff;font-family:monospace;font-size:17px;line-height:1.35;overflow:hidden;";'
+            'var h="<div style=\'font-family:sans-serif;font-size:28px;font-weight:bold;color:#f5c542;margin-bottom:8px\'>Diagn\\xF3stico avan\\xE7ado</div>";'
+            'h+="<div style=\'color:#4fe3d0\'>Passos:</div>";for(var i=Math.max(0,D.steps.length-8);i<D.steps.length;i++)h+=esc(D.steps[i])+"<br>";'
+            'h+="<div style=\'color:#4fe3d0;margin-top:8px\'>Erros (com posi\\xE7\\xE3o no c\\xF3digo):</div>";if(!D.err.length)h+="(nenhum)<br>";'
+            'for(var k=D.err.length-1;k>=Math.max(0,D.err.length-5);k--){var e=D.err[k];h+=esc(e.m)+"<br><span style=\'color:#aaa\'>&nbsp;&nbsp;"+esc(e.s||e.f)+"</span><br>";}'
+            'h+="<div style=\'color:#4fe3d0;margin-top:8px\'>Rede:</div>";for(var n=Math.max(0,D.net.length-10);n<D.net.length;n++){var r=D.net[n];h+=esc(r.u+" \\u2192 "+r.st+(r.ms?" ("+r.ms+" ms)":""))+"<br>";}'
+            'h+="<div style=\'font-family:sans-serif;color:#aaa;margin-top:8px\'>OK ou Voltar fecha</div>";box.innerHTML=h;document.body.appendChild(box);};'
+            'window.addEventListener("keydown",function(ev){var c=ev.keyCode||ev.which||0;'
+            'if(box){if(c===13||c===461||c===27||c===8)fechar();try{ev.preventDefault();ev.stopPropagation();ev.stopImmediatePropagation&&ev.stopImmediatePropagation();}catch(x){}return;}'
+            'var now=Date.now();if(c===406){seq=now-last<2500?seq+1:1;last=now;if(seq>=3){seq=0;abrir();}}else seq=0;},!0);'
+            'D.abrir=abrir;'
             '})();'
         )
         code = code.replace(f'var {H}=function(){{', helper + f'var {H}=function(){{', 1)
@@ -2039,7 +2059,21 @@ def patch_js_code(code, polyfill_header, app_version="3.5.6", ota_build=1, stric
         new_cp = "var p=this.parentNode&&this.parentNode.querySelector('.tv-card-placeholder');if(p)p.style.display='flex'"
         n_cp = code.count(old_cp)
         code = code.replace(old_cp, new_cp)
-        print(f"[OK] Diagnóstico LG (rede + erros com pilha); onerror das imagens protegido ({n_cp}).")
+        found_en = find_class_method(code, "enter", required_substring="loadFullDetails")
+        n_en = 0
+        if found_en:
+            en = found_en[2]
+            m_en = re.search(r'this\.currentItem=e,this\.currentSeasonIdx=0,(.*?),(this\.loadFullDetails\(e\);)', en)
+            if m_en and "renderInitialDetails(e)" in m_en.group(1):
+                new_en = (en[:m_en.start()] +
+                    'window.__saimoDiag&&window.__saimoDiag.mark("ficha: abrir "+(e&&e.title));this.currentItem=e;this.currentSeasonIdx=0;'
+                    'try{' + m_en.group(1) + ';}catch(_x){window.__saimoDiag&&window.__saimoDiag.addErr(_x,"ficha.enter");}'
+                    'window.__saimoDiag&&window.__saimoDiag.mark("ficha: carregar detalhes");'
+                    'try{this.loadFullDetails(e);}catch(_x2){window.__saimoDiag&&window.__saimoDiag.addErr(_x2,"loadFullDetails");}' +
+                    en[m_en.end():])
+                code = code[:found_en[0]] + new_en + code[found_en[1]:]
+                n_en = 1
+        print(f"[OK] Diagnóstico LG (rede + erros com pilha); onerror das imagens protegido ({n_cp}); ficha.enter protegido ({n_en}).")
         return ("ok", f"diag + onerror={n_cp}")
     run_patch("lg_diag", 2, _p_lg_diag, hints=["tv-card-placeholder"])
 
@@ -2072,7 +2106,7 @@ def patch_js_code(code, polyfill_header, app_version="3.5.6", ota_build=1, stric
             '};'
             'var _elenco=function(){' + cast_js + ';};'
             # Linha de diagnóstico da ficha (só aparece quando algo falha)
-            'var _D=window.__saimoDiag||{net:[],err:[]};_D.wrap&&_D.wrap();var _t0=Date.now();var _info={tmdb:"aguardando",ep:"",ad:""};'
+            'var _D=window.__saimoDiag||{net:[],err:[]};_D.wrap&&_D.wrap();_D.mark&&_D.mark("detalhes: in\\xEDcio "+e.title);var _t0=Date.now();var _info={tmdb:"aguardando",ep:"",ad:""};'
             'var _seg=function(ms){return(ms/1e3).toFixed(1).replace(".",",")+" s";};'
             'var _netDe=function(re){var out=[];for(var k=0;k<_D.net.length;k++){var r=_D.net[k];if(r.t>=_t0-50&&re.test(r.u))out.push(r.u+" \u2192 "+r.st+(r.ms?" ("+_seg(r.ms)+")":""));}return out.slice(-3).join(" | ");};'
             'var _dbg=function(forcar){if(!_ok())return;try{'
@@ -2094,7 +2128,7 @@ def patch_js_code(code, polyfill_header, app_version="3.5.6", ota_build=1, stric
             'setTimeout(function(){_dbg(!1);},12e3);'
             # 1. TMDB -> sinopse, selos, elenco e parecidos imediatamente
             f'var pT=Promise.resolve().then(function(){{return {H}.fetchTMDBDetails(e);}}).then(function(){{_info.tmdb="ok";}},function(x){{_info.tmdb="erro: "+(x&&x.message?x.message:x);_log(x);}}).then(function(){{'
-            '_info.tmdb==="ok"&&!e.overview&&(_info.tmdb="sem sinopse");_info.tmdb+=" ("+_seg(Date.now()-_t0)+")";'
+            '_info.tmdb==="ok"&&!e.overview&&(_info.tmdb="sem sinopse");_info.tmdb+=" ("+_seg(Date.now()-_t0)+")";_D.mark&&_D.mark("detalhes: TMDB "+_info.tmdb);'
             'if(!_ok())return;'
             'try{e.backdrop&&(_t.backdropEl.src=e.backdrop),e.overview&&(_t.synopsisEl.textContent=e.overview),_t.renderBadges(e),_t.renderExtras(e);}catch(x){_log(x);}'
             'try{_elenco.call(_t);}catch(x){_log(x);}'
