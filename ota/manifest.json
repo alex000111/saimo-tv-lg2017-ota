@@ -1,12 +1,12 @@
 {
-  "version": "3.5.14",
+  "version": "3.5.15",
   "build": 1,
-  "tag": "v3.5.14-b1",
+  "tag": "v3.5.15-b1",
   "file": "saimo-tv.js",
-  "sha256": "ad95bc3bfdf170c91ef61a751f2bc1b8f879ae8fdb3520f161a1de48c63cc9c6",
+  "sha256": "7010ab5c8d105472f280c8238fa5f6c875e4d8eedee38348d4fdbd183a2814fb",
   "size": 1404437,
-  "officialSha256": "980dbb61c4672f774f8b1478ea09c0d44b7e47dd5c628aa19d2d5a19f70e8eba",
-  "updatedAt": "2026-12-13T20:48:35Z",
+  "officialSha256": "beb7d4e223aa5f4fbbf0f9fcce6c14ff898477d649ec893f0c61203ead7f09ce",
+  "updatedAt": "2026-12-14T05:59:39Z",
   "repo": "alex000111/saimo-tv-lg2017-ota",
-  "notes": "## Saimo TV 3.5.14\n\n**Novidades**\n- **Addons de canais ao vivo** em todos os apps: addons Stremio de TV (como o Fenix TV) agora aparecem no **Ao vivo**, numa seção com o nome do addon. Os canais e eventos esportivos dele entram junto com os seus, e o vídeo é pedido ao addon na hora de sintonizar.\n- **Roku: avançar e voltar muito mais rápido** em filmes e séries. As setas movem o ponto na barra e o vídeo pula uma vez só ao soltar; segurando, anda 30 s, 1 min e 2 min por passo.\n- **Download para TV LG antiga (webOS 3, de 2016 a 2019)** no site, com a versão feita pela comunidade.\n\n**Correções**\n- Samsung: mudar a velocidade do filme agora funciona.\n- Samsung: controles que mandavam as teclas num formato diferente (alguns modelos novos e controles Bluetooth) passam a ser entendidos."
+  "notes": "## Saimo TV 3.5.15\n\n**Novidades**\n- **Saimo Connect com o Fire TV novo (Vega):** o Saimo do Fire TV acha o celular na rede e liga sozinho. No celular, o \"Fire TV\" aparece na lista de TVs: toque para usar o celular como controle (canais, filmes, pausar, avançar, buscar) e sincronizar listas, favoritos e onde parou.\n\n**Correções**\n- Celular: a conexão com TVs pelo Connect que usam o modo reverso (Samsung, LG e Fire TV) não trava mais em \"Conectando…\" ao mandar os comandos."
 }
