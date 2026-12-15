@@ -1,12 +1,12 @@
 {
-  "version": "3.5.17",
+  "version": "3.6.0",
   "build": 1,
-  "tag": "v3.5.17-b1",
+  "tag": "v3.6.0-b1",
   "file": "saimo-tv.js",
-  "sha256": "1ebf59c4d45ee7f22b52a660bbb8b41fc123dc99e8c8e2af887d0e55869fbd8d",
-  "size": 1406748,
-  "officialSha256": "720ba39d7f4ed64f4a8d8133814fabeb4b9b710b9236ae0e2effbdadff930a1a",
-  "updatedAt": "2026-12-15T01:03:58Z",
+  "sha256": "ab8187648c90548de6120c56909b953e0402f8de7d69b04ee0db67ce2d7a7dcf",
+  "size": 1420981,
+  "officialSha256": "90e2e39e04cbfaf4055254968adb56d902cec16e8f370024d324c6a7b0c54372",
+  "updatedAt": "2026-12-15T22:24:42Z",
   "repo": "alex000111/saimo-tv-lg2017-ota",
-  "notes": "Novidades da versão 3.5.17:\n\n- **Fonte lembrada por canal**: ao voltar para um canal, ele abre na última fonte que você assistiu nele.\n- **Site**: histórico de versões na página de download; ajustes em Eventos e no guia; título legendado não toca mais a versão dublada no lugar."
+  "notes": "Novidades da versão 3.6.0:\n\n- **Listas do Saimo protegidas (todos os apps)**: baixadas cifradas e guardadas cifradas no aparelho. Nada muda no uso; o mesmo endereço de sempre funciona.\n- **Fonte lembrada por canal**: cada canal abre na última fonte que você assistiu.\n- **TVs Samsung e LG**: voltar 10 s não trava mais; botão **Do início** no player.\n- **Windows e Linux, Continuar assistindo**: o cartão toca direto; a série não some quando o episódio acaba e passa ao seguinte; animes e doramas também aparecem.\n- **Windows e Linux, filtros iguais aos da TV Box**: fileira \"Filtrar o acervo\", painel pela direita, filtro por país e \"Todo o acervo\"."
 }
