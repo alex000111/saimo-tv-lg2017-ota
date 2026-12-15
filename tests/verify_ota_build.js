@@ -305,7 +305,18 @@ function buildDOMEnv(chromeVer) {
       if (u.includes("destaques.txt")) return Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve(mockDestaques) });
       return Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve(""), json: () => Promise.resolve({}) });
     },
-    XMLHttpRequest: function() { this.open = () => {}; this.setRequestHeader = () => {}; this.send = () => {}; this.abort = () => {}; },
+    // v3.6.0+: Fe() consulta <base>c/k via XHR (listas criptografadas) antes do fetch normal.
+    // Um servidor sem lista criptografada responde 404 -> o app cai no fetch. Sem resposta, a promessa
+    // ficaria pendente para sempre e destaques/filmes/séries nunca carregariam no teste.
+    XMLHttpRequest: function() {
+      const xhr = this; let url = "";
+      this.open = (m, u) => { url = String(u || ""); };
+      this.setRequestHeader = () => {}; this.abort = () => {};
+      this.send = () => {
+        if (!/\/c\/k(?:[?#]|$)/.test(url)) return;
+        Promise.resolve().then(() => { xhr.status = 404; xhr.response = new ArrayBuffer(0); if (xhr.onload) xhr.onload(); });
+      };
+    },
     MediaSource: { isTypeSupported: () => true },
     Blob: function() {}, Worker: function() {}, DOMParser: function() { this.parseFromString = () => doc; },
     webOS: { platform: { tv: true } }, PalmSystem: {},
@@ -644,6 +655,12 @@ function testOtaLoaderScenario(name, { xhrResponder, scriptBehavior, initialBadT
     const t2 = await r2.text();
     sandbox.fetch = realFetch;
     if (hits !== 1 || !r1.ok || t2 !== "Linha\tdub=x") throw new Error("Cache de arquivos de letra falhou (hits=" + hits + ")");
+    // v3.6.0+: o cache envolve o fetcher original do app (Fe), sem trocá-lo por fetch puro
+    let fxHits = 0;
+    const fx = (u) => { fxHits++; return Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve("via-fx") }); };
+    const r3 = await sandbox.__saimoCachedFetch("https://lista.mock/series-Q.txt?t=1", fx);
+    const r4 = await sandbox.__saimoCachedFetch("https://lista.mock/series-Q.txt?t=2", fx);
+    if (fxHits !== 1 || (await r3.text()) !== "via-fx" || (await r4.text()) !== "via-fx") throw new Error("Cache não usou o fetcher original do app (fxHits=" + fxHits + ")");
     console.log("  PASS Cache dos arquivos de letra (1 download para 2 aberturas)");
   }
 

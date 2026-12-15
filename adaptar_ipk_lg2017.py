@@ -2179,7 +2179,7 @@ def patch_js_code(code, polyfill_header, app_version="3.5.6", ota_build=1, stric
     def _p_list_file_cache():
         nonlocal code
         helper = (
-            'window.__saimoCachedFetch=function(url){'
+            'window.__saimoCachedFetch=function(url,fx){'
             'var C=window.__saimoListCache||(window.__saimoListCache={items:[],pend:{}});'
             'var key=String(url).replace(/([?&])t=\\d+$/,"").replace(/[?&]$/,"");'
             'var now=Date.now(),TTL=6e5;'
@@ -2187,16 +2187,27 @@ def patch_js_code(code, polyfill_header, app_version="3.5.6", ota_build=1, stric
             'text:function(){return Promise.resolve(txt);},json:function(){try{return Promise.resolve(JSON.parse(txt));}catch(x){return Promise.reject(x);}}};};'
             'for(var i=0;i<C.items.length;i++){var it=C.items[i];if(it.k===key){if(now-it.t<TTL)return Promise.resolve(mk(it.v));C.items.splice(i,1);break;}}'
             'if(C.pend[key])return C.pend[key].then(function(r){return r&&r.__txt!=null?mk(r.__txt):r;});'
-            'var p=fetch(url).then(function(r){if(!r||!r.ok)return r;return r.text().then(function(txt){'
+            'var p=Promise.resolve().then(function(){return typeof fx==="function"?fx(url):fetch(url);}).then(function(r){if(!r||!r.ok)return r;return r.text().then(function(txt){'
             'C.items.unshift({k:key,v:txt,t:Date.now()});while(C.items.length>3)C.items.pop();'
             'var o=mk(txt);o.__txt=txt;return o;});});'
             'C.pend[key]=p;var clear=function(){delete C.pend[key];};p.then(clear,clear);return p;'
             '};'
         )
+        # Até a v3.5.x: `return fetch(url)`. A partir da v3.6.0: `return Fe(url)` (wrapper que tenta
+        # uma fonte alternativa antes do window.fetch). O cache passa a envolver o próprio fetcher
+        # original, preservando o comportamento do app em qualquer uma das formas.
         pat = re.compile(
-            r'("(?:filmes|series)-"\)\.concat\([^;]{1,60}?\.txt\?t="\)\.concat\(Date\.now\(\)\);_context\d+\.n=\d+;return )fetch\(([a-zA-Z0-9_$]+)\)'
+            r'("(?:filmes|series)-"\)\.concat\([^;]{1,60}?\.txt\?t="\)\.concat\(Date\.now\(\)\);_context\d+\.n=\d+;return )'
+            r'(fetch|[A-Za-z_$][A-Za-z0-9_$]{0,5})\(([a-zA-Z0-9_$]+)\)'
         )
-        code, n = pat.subn(r'\1window.__saimoCachedFetch(\2)', code)
+
+        def _repl(m):
+            fx = m.group(2)
+            if fx == "fetch":
+                return f'{m.group(1)}window.__saimoCachedFetch({m.group(3)})'
+            return f'{m.group(1)}window.__saimoCachedFetch({m.group(3)},{fx})'
+
+        code, n = pat.subn(_repl, code)
         if n == 0:
             raise PatchError("list_file_cache", "Nenhum fetch de filmes-X.txt/series-X.txt encontrado!", tier=2, hints=['"filmes-"', '"series-"', ".txt?t="])
         code = code.replace(f'var {H}=function(){{', helper + f'var {H}=function(){{', 1)
