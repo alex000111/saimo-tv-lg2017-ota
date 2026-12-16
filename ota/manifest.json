@@ -1,12 +1,12 @@
 {
-  "version": "3.6.0",
+  "version": "3.6.1",
   "build": 1,
-  "tag": "v3.6.0-b1",
+  "tag": "v3.6.1-b1",
   "file": "saimo-tv.js",
-  "sha256": "ab8187648c90548de6120c56909b953e0402f8de7d69b04ee0db67ce2d7a7dcf",
-  "size": 1420981,
-  "officialSha256": "90e2e39e04cbfaf4055254968adb56d902cec16e8f370024d324c6a7b0c54372",
-  "updatedAt": "2026-12-15T22:24:42Z",
+  "sha256": "41fe839cfe4ac436a2798bd5e380cd37c7106a7e559a21e76604de0b1fb59e50",
+  "size": 1421456,
+  "officialSha256": "5e250d093264131fc182e025affaa71ebd1b383b16b15bea2c49d443d40cc6a5",
+  "updatedAt": "2026-12-16T09:40:43Z",
   "repo": "alex000111/saimo-tv-lg2017-ota",
-  "notes": "Novidades da versão 3.6.0:\n\n- **Listas do Saimo protegidas (todos os apps)**: baixadas cifradas e guardadas cifradas no aparelho. Nada muda no uso; o mesmo endereço de sempre funciona.\n- **Fonte lembrada por canal**: cada canal abre na última fonte que você assistiu.\n- **TVs Samsung e LG**: voltar 10 s não trava mais; botão **Do início** no player.\n- **Windows e Linux, Continuar assistindo**: o cartão toca direto; a série não some quando o episódio acaba e passa ao seguinte; animes e doramas também aparecem.\n- **Windows e Linux, filtros iguais aos da TV Box**: fileira \"Filtrar o acervo\", painel pela direita, filtro por país e \"Todo o acervo\"."
+  "notes": "Novidades da versão 3.6.1:\n\n• TV Box e celular Android: se a fonte do filme ou da série cair no meio, o app reconecta no mesmo ponto em vez de fechar.\n• Roku: a mesma reconexão (pode haver uma pausa curta).\n• TVs Samsung e LG: o botão vermelho volta a remover de \"Continuar assistindo\".\n• TVs Samsung e LG: na primeira abertura, as setas chegam em \"Entrar sem login\" e \"E-mail e senha\"."
 }
