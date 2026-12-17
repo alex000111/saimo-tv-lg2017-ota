@@ -1,12 +1,12 @@
 {
-  "version": "3.6.1",
+  "version": "3.6.2",
   "build": 1,
-  "tag": "v3.6.1-b1",
+  "tag": "v3.6.2-b1",
   "file": "saimo-tv.js",
-  "sha256": "41fe839cfe4ac436a2798bd5e380cd37c7106a7e559a21e76604de0b1fb59e50",
+  "sha256": "15c35edf2dcf1ac6b01a7c18eedf09de895622ea1c45712615a377633163d432",
   "size": 1421456,
-  "officialSha256": "5e250d093264131fc182e025affaa71ebd1b383b16b15bea2c49d443d40cc6a5",
-  "updatedAt": "2026-12-16T09:40:43Z",
+  "officialSha256": "9c780680480de157b0e713fd5f45c300e665bf4bef4522bca48cfc04897e37b9",
+  "updatedAt": "2026-12-17T14:51:27Z",
   "repo": "alex000111/saimo-tv-lg2017-ota",
-  "notes": "Novidades da versão 3.6.1:\n\n• TV Box e celular Android: se a fonte do filme ou da série cair no meio, o app reconecta no mesmo ponto em vez de fechar.\n• Roku: a mesma reconexão (pode haver uma pausa curta).\n• TVs Samsung e LG: o botão vermelho volta a remover de \"Continuar assistindo\".\n• TVs Samsung e LG: na primeira abertura, as setas chegam em \"Entrar sem login\" e \"E-mail e senha\"."
+  "notes": "Novidades da versão 3.6.2:\n\n• Favoritos e Continuar assistindo agora guardam o id do TMDB: se as fontes mudarem, o filme ou a série reabre e toca normalmente, em todos os apps.\n• iPhone: ficha completa, player com nitidez, timer de sono e pulo automático, downloads com porcentagem e velocidade, notificações de download com capa, ajustes ampliados e player mais leve no ao vivo.\n• iPhone: Favoritos mostra o catálogo com capas primeiro.\n• Fire TV, Roku, Windows, Linux, Samsung e LG: reabertura de favoritos pelo título atual do acervo."
 }
