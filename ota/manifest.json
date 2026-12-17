@@ -1,12 +1,12 @@
 {
-  "version": "3.6.2",
+  "version": "3.7.0",
   "build": 1,
-  "tag": "v3.6.2-b1",
+  "tag": "v3.7.0-b1",
   "file": "saimo-tv.js",
-  "sha256": "15c35edf2dcf1ac6b01a7c18eedf09de895622ea1c45712615a377633163d432",
-  "size": 1421456,
-  "officialSha256": "9c780680480de157b0e713fd5f45c300e665bf4bef4522bca48cfc04897e37b9",
-  "updatedAt": "2026-12-17T14:51:27Z",
+  "sha256": "73fed882d008a1f47908624bfa84e940ad907ee55ac15f14759c50959acde57c",
+  "size": 1433169,
+  "officialSha256": "ec98b49b57099001f4a020731a5cba10ac48f099f5a1e26b6c0365ecf4c1a094",
+  "updatedAt": "2026-12-17T20:12:36Z",
   "repo": "alex000111/saimo-tv-lg2017-ota",
-  "notes": "Novidades da versão 3.6.2:\n\n• Favoritos e Continuar assistindo agora guardam o id do TMDB: se as fontes mudarem, o filme ou a série reabre e toca normalmente, em todos os apps.\n• iPhone: ficha completa, player com nitidez, timer de sono e pulo automático, downloads com porcentagem e velocidade, notificações de download com capa, ajustes ampliados e player mais leve no ao vivo.\n• iPhone: Favoritos mostra o catálogo com capas primeiro.\n• Fire TV, Roku, Windows, Linux, Samsung e LG: reabertura de favoritos pelo título atual do acervo."
+  "notes": "## Saimo 3.7.0\n\n- **Rádios com filtros melhores em todos os apps:** 15 estilos (Notícias e esporte, Gospel, Sertanejo, Forró, MPB/samba, Rock, Hip hop e funk, Eletrônica, Retrô, Clássica e jazz, Pop, Infantil, Educativa, Internacional, Variadas) e filtro por estado, com fileiras \"Rádios de <UF>\".\n- **iPhone:** a rádio continua tocando com a tela bloqueada ou em outro app, com controles na tela de bloqueio.\n- **Saimo Connect no iPhone:** todas as funções do celular Android.\n- **Canais regionais:** todos, escolher praças ou agrupar por rede, sincronizado na conta.\n- **Personalizado na conta:** guias de programação próprios e listas editadas no site, sincronizadas.\n- **Tempo de uso** que viaja na conta; canais adultos no iPhone."
 }
