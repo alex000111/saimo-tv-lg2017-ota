@@ -1,12 +1,12 @@
 {
-  "version": "3.7.0",
+  "version": "3.7.1",
   "build": 1,
-  "tag": "v3.7.0-b1",
+  "tag": "v3.7.1-b1",
   "file": "saimo-tv.js",
-  "sha256": "73fed882d008a1f47908624bfa84e940ad907ee55ac15f14759c50959acde57c",
-  "size": 1433169,
-  "officialSha256": "ec98b49b57099001f4a020731a5cba10ac48f099f5a1e26b6c0365ecf4c1a094",
-  "updatedAt": "2026-12-17T20:12:36Z",
+  "sha256": "accdb714db84d9d2efbbbdb2f00a75674cdab5055f727ad9e7101e697c64ee99",
+  "size": 1432662,
+  "officialSha256": "c211a8e93071a06ebc4d5237d128ab540773aae8bbdf93e4f404478bc46d0d60",
+  "updatedAt": "2026-12-18T14:34:05Z",
   "repo": "alex000111/saimo-tv-lg2017-ota",
-  "notes": "## Saimo 3.7.0\n\n- **Rádios com filtros melhores em todos os apps:** 15 estilos (Notícias e esporte, Gospel, Sertanejo, Forró, MPB/samba, Rock, Hip hop e funk, Eletrônica, Retrô, Clássica e jazz, Pop, Infantil, Educativa, Internacional, Variadas) e filtro por estado, com fileiras \"Rádios de <UF>\".\n- **iPhone:** a rádio continua tocando com a tela bloqueada ou em outro app, com controles na tela de bloqueio.\n- **Saimo Connect no iPhone:** todas as funções do celular Android.\n- **Canais regionais:** todos, escolher praças ou agrupar por rede, sincronizado na conta.\n- **Personalizado na conta:** guias de programação próprios e listas editadas no site, sincronizadas.\n- **Tempo de uso** que viaja na conta; canais adultos no iPhone."
+  "notes": "## Saimo 3.7.1\n\n- **Canais regionais:** os apps já abrem com os canais agrupados por rede, sem pergunta na primeira abertura. Quem quiser outro modo muda em Ajustes.\n- **TV Box / Android:** agrupamento dos canais regionais mais leve, sem travamento na abertura.\n- **Windows/Linux:** a lista de fontes do Ao vivo agora rola quando o canal tem muitas fontes.\n- **iPhone:** janelinha no player (picture in picture) e rádio com arte na tela de bloqueio.\n- **Roku:** correções de foco, busca e montagem das listas."
 }
