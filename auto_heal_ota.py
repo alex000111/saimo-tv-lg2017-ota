@@ -352,6 +352,17 @@ def ping_ai():
         print("[PING-IA] GEMINI_API_KEY não configurada (opcional).")
     token = os.environ.get("GITHUB_TOKEN", "").strip()
     if token:
+        # Rede do runner: outros hosts respondem normalmente? (para separar bloqueio de rede de problema da API)
+        for teste in ("https://api.github.com/zen", "https://generativelanguage.googleapis.com/v1beta/models",
+                      "https://models.inference.ai.azure.com/models", "https://models.github.ai/"):
+            try:
+                with urllib.request.urlopen(urllib.request.Request(teste, headers={"User-Agent": "saimo-ota"}), timeout=30) as resp:
+                    print(f"[PING-IA] rede {teste}: HTTP {resp.status} · {resp.headers.get('Content-Type')} · server={resp.headers.get('Server')} · {_preview(resp.read().decode('utf-8', 'replace'), 100)}")
+            except urllib.error.HTTPError as exc:
+                print(f"[PING-IA] rede {teste}: HTTP {exc.code} · server={exc.headers.get('Server') if exc.headers else '-'} · {_preview(exc.read().decode('utf-8', 'replace'), 100)}")
+            except Exception as exc:
+                print(f"[PING-IA] rede {teste}: falha {exc}")
+        print(f"[PING-IA] proxies no ambiente: { {k: v for k, v in os.environ.items() if 'proxy' in k.lower()} or 'nenhum' }")
         # Diagnóstico bruto: catálogo de modelos e uma chamada mínima, com cabeçalhos da resposta
         for ver in ("2022-11-28", "2026-03-10"):
             hdr = {"Accept": "application/vnd.github+json", "Authorization": f"Bearer {token}", "X-GitHub-Api-Version": ver}
