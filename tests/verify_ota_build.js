@@ -147,7 +147,12 @@ function buildDOMEnv(chromeVer) {
     setAttribute(k, v) { this.attributes[k] = String(v); if (k === "id") this.id = String(v); if (k === "class") this.className = String(v); }
     getAttribute(k) { return this.attributes[k] || null; }
     removeAttribute(k) { delete this.attributes[k]; }
-    appendChild(c) { if (c) { c.parentNode = this; c.parentElement = this; this.children.push(c); } return c; }
+    appendChild(c) {
+      // DocumentFragment: move os filhos (v3.8+ monta as fileiras em fragmentos)
+      if (c && c.__isFragment) { const kids = c.children.slice(); c.children.length = 0; kids.forEach(k => this.appendChild(k)); return c; }
+      if (c) { if (c.parentNode && c.parentNode !== this && c.parentNode.removeChild) c.parentNode.removeChild(c); c.parentNode = this; c.parentElement = this; this.children.push(c); }
+      return c;
+    }
     insertBefore(c) { return this.appendChild(c); }
     removeChild(c) { const i = this.children.indexOf(c); if (i >= 0) this.children.splice(i, 1); c.parentNode = null; return c; }
     replaceChild(n, o) { const i = this.children.indexOf(o); if (i >= 0) this.children[i] = n; return o; }
@@ -208,7 +213,7 @@ function buildDOMEnv(chromeVer) {
     pause() { this.paused = true; }
     play() { this.paused = false; return undefined; }
   }
-  class DocumentFragment extends Node { constructor() { super(); this.children = []; } appendChild(c) { this.children.push(c); return c; } }
+  class DocumentFragment extends Node { constructor() { super(); this.children = []; this.__isFragment = true; } appendChild(c) { if (c) { c.parentNode = this; c.parentElement = null; this.children.push(c); } return c; } }
   class Document extends Node {
     constructor() {
       super();
@@ -531,6 +536,9 @@ function testOtaLoaderScenario(name, { xhrResponder, scriptBehavior, initialBadT
 
   I.setScreen("player", { vod: { id: "f_Avatar", title: "Avatar", isSeries: false, poster: "/av_poster.jpg", sources: ["https://cdn.mock/avatar_dub.mp4"] } });
   await new Promise(r => setTimeout(r, 60));
+  // v3.8+: o OSD tem um menu (#osd-menu) que nasce com class="hidden" no HTML do template;
+  // o DOM simulado não interpreta innerHTML, então reproduz aqui o estado inicial real.
+  if (player.osd && player.osd.menuEl && player.osd.menuAberto && player.osd.menuAberto()) player.osd.menuEl.classList.add("hidden");
   if (!isDegraded("subtitles_empty_hide")) {
     const subEl = player.subTextoEl || player.subOverlayEl;
     const subHidden = Boolean(
