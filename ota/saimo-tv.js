@@ -615,12 +615,12 @@ function __initSaimoConnectLG() {
   if (window.__saimoConnectLGIniciado) return;
   window.__saimoConnectLGIniciado = true;
   window.__SAIMO_LG2017_VERSION__ = "3.8.2";
-  window.__SAIMO_LG2017_BUILD__ = 1;
+  window.__SAIMO_LG2017_BUILD__ = 2;
 
   /* Automatic update check (OTA repo when OTA loader is active, else official GitHub releases) */
   window.__saimoUpdateInfo = {
     current: "3.8.2",
-    currentBuild: 1,
+    currentBuild: 2,
     latest: null,
     latestBuild: null,
     hasUpdate: false,
@@ -630,7 +630,7 @@ function __initSaimoConnectLG() {
   };
 
   window.__saimoFormatUpdateStatus = function() {
-    var ui = window.__saimoUpdateInfo || { current: "3.8.2", currentBuild: 1, hasUpdate: false, checked: false };
+    var ui = window.__saimoUpdateInfo || { current: "3.8.2", currentBuild: 2, hasUpdate: false, checked: false };
     var otaCfg = window.__SAIMO_OTA_CONFIG__;
     var otaSt = window.__SAIMO_OTA_STATE__;
     if (otaCfg) {
@@ -655,7 +655,7 @@ function __initSaimoConnectLG() {
   window.__saimoCheckUpdates = function(cb) {
     try {
       var cur = String("3.8.2").trim();
-      var curBuild = 1;
+      var curBuild = 2;
       var cmpVB = function(vA, bA, vB, bB) {
         var pa = String(vA || "0").replace(/^v/i, "").split("-")[0].split(".").map(Number);
         var pb = String(vB || "0").replace(/^v/i, "").split("-")[0].split(".").map(Number);

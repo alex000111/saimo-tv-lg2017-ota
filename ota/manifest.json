@@ -1,12 +1,12 @@
 {
   "version": "3.8.2",
-  "build": 1,
-  "tag": "v3.8.2-b1",
+  "build": 2,
+  "tag": "v3.8.2-b2",
   "file": "saimo-tv.js",
-  "sha256": "ddbde0cdb472a2c68cccd7677e7f32caf184a25a1d6766a7ed07a569f73e400a",
+  "sha256": "17423f7652484df5d7c819377a413082877eb9ba3c4187f447dde146c2f7f0d2",
   "size": 1483847,
   "officialSha256": "183f9315116799311afe4c1469778a288600acc5da9f7fe48ad7a677fec5cee0",
-  "updatedAt": "2026-12-20T19:51:38Z",
+  "updatedAt": "2026-12-20T20:12:44Z",
   "repo": "alex000111/saimo-tv-lg2017-ota",
   "notes": "**TV Box e celular Android**: em algumas redes nada conectava (erro de SSL). O app agora usa o DNS do aparelho quando o DNS seguro falha."
 }
