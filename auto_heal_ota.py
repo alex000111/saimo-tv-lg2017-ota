@@ -352,6 +352,26 @@ def ping_ai():
         print("[PING-IA] GEMINI_API_KEY não configurada (opcional).")
     token = os.environ.get("GITHUB_TOKEN", "").strip()
     if token:
+        # Diagnóstico bruto: catálogo de modelos e uma chamada mínima, com cabeçalhos da resposta
+        for ver in ("2022-11-28", "2026-03-10"):
+            hdr = {"Accept": "application/vnd.github+json", "Authorization": f"Bearer {token}", "X-GitHub-Api-Version": ver}
+            try:
+                req = urllib.request.Request("https://models.github.ai/catalog/models", headers=hdr)
+                with urllib.request.urlopen(req, timeout=60) as resp:
+                    body = resp.read().decode("utf-8", "replace")
+                    print(f"[PING-IA] catálogo (API {ver}): HTTP {resp.status} · {resp.headers.get('Content-Type')} · {_preview(body, 160)}")
+            except urllib.error.HTTPError as exc:
+                print(f"[PING-IA] catálogo (API {ver}): HTTP {exc.code} · {_preview(exc.read().decode('utf-8', 'replace'), 200)}")
+            except Exception as exc:
+                print(f"[PING-IA] catálogo (API {ver}): falha {exc}")
+            st, body, rh = _post_json(
+                os.environ.get("GH_MODELS_URL", "https://models.github.ai/inference/chat/completions"),
+                {"model": "openai/gpt-4o-mini", "messages": [{"role": "user", "content": "diga oi"}]},
+                dict(hdr, **{"Content-Type": "application/json"}),
+            )
+            print(f"[PING-IA] chat bruto (API {ver}): HTTP {st} · Content-Type={rh.get('Content-Type') or rh.get('content-type')}"
+                  f" · cabeçalhos={ {k: v for k, v in rh.items() if k.lower() in ('server', 'x-github-request-id', 'content-length', 'via', 'x-ms-request-id', 'location')} }"
+                  f" · corpo={_preview(body, 200)}")
         for model in ["openai/gpt-4.1", "openai/gpt-4o-mini"]:
             try:
                 prov, plan = call_github_models(token, sys_msg, usr_msg, models=[model])
