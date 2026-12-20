@@ -1219,11 +1219,14 @@ def patch_js_code(code, polyfill_header, app_version="3.5.6", ota_build=1, stric
         keys_ok = False
         if v356_player_keys in code:
             code = code.replace(v356_player_keys, new_v356_player_keys, 1)
-            code = code.replace(
+            novo_voltar = f':d&&(e.preventDefault(),e.stopPropagation(),e.stopImmediatePropagation(),u?this.osd.hide():{S}.setScreen("ficha"));'
+            for antigo_voltar in (
                 f':d&&(e.preventDefault(),{S}.setScreen("ficha"));',
-                f':d&&(e.preventDefault(),e.stopPropagation(),e.stopImmediatePropagation(),u?this.osd.hide():{S}.setScreen("ficha"));',
-                1
-            )
+                f':d&&(e.preventDefault(),e.stopImmediatePropagation(),{S}.setScreen("ficha"));',  # v3.8+
+            ):
+                if antigo_voltar in code:
+                    code = code.replace(antigo_voltar, novo_voltar, 1)
+                    break
             keys_ok = True
             print("[OK] Controle do Player v3.5.6+ aprimorado (Baixo -> menu direto, Cima/Voltar -> fecha barra).")
         return ("ok" if (n or keys_ok) else "skipped_noop", f"timer={bool(n)}, keys={keys_ok}")
@@ -1302,9 +1305,12 @@ def patch_js_code(code, polyfill_header, app_version="3.5.6", ota_build=1, stric
         m21 = re.search(case21_pat, code)
         if not m21:
             raise PatchError("player_timestamp_isolation", "Falha ao encontrar bloco de retomada do PlayerScreen!", tier=2, hints=["startProgressTracker", "player.seek"])
+        # v3.8+: o vod do player deixou de ser "e" (ex.: getProgress(s.title)) -> usa a mesma variável do bloco
+        m_vod = re.search(r'getProgress\(([a-zA-Z0-9_$]+)\.title\)', m21.group(2))
+        vod_var = m_vod.group(1) if m_vod else 'e'
         code = code[:m21.start()] + (
             m21.group(1)
-            + f'this.playingVod=e;this.playingSeasonIdx={S}.currentSeasonIndex;this.playingEpisodeIdx={S}.currentEpisodeIndex;'
+            + f'this.playingVod={vod_var};this.playingSeasonIdx={S}.currentSeasonIndex;this.playingEpisodeIdx={S}.currentEpisodeIndex;'
             + 'this.currentTime=0;this.duration=0;var _didSeek=!1;'
             + m21.group(2)
             + m21.group(3).replace('this.player.seek(', '(_didSeek=!0,this.player.seek(') + ')'
@@ -1313,7 +1319,8 @@ def patch_js_code(code, polyfill_header, app_version="3.5.6", ota_build=1, stric
         ) + code[m21.end():]
 
         # Patch PlayerScreen.leave() to clear playingVod & currentTime AFTER saving progress
-        leave_pat = r'(clearInterval\(this\.saveProgressTimer\),this\.saveCurrentProgress\(\),)(this\.player\.stop\(\))'
+        # v3.8+: o oficial passou a zerar o timer (this.saveProgressTimer=void 0) entre clearInterval e saveCurrentProgress
+        leave_pat = r'(clearInterval\(this\.saveProgressTimer\),(?:this\.saveProgressTimer=(?:void 0|null|undefined),)?this\.saveCurrentProgress\(\),)(this\.player\.stop\(\))'
         code, n_lv = re.subn(
             leave_pat,
             r'clearInterval(this.saveProgressTimer),this.saveProgressTimer=null,this.saveCurrentProgress(),this.playingVod=null,this.currentTime=0,this.duration=0,this.isPlaying=!1,\2',
@@ -1394,6 +1401,16 @@ def patch_js_code(code, polyfill_header, app_version="3.5.6", ota_build=1, stric
             r'}\2'
         )
         code, n_c3 = re.subn(case3_pat, new_case3_prefix, code, count=1)
+        if n_c3 != 1:
+            # v3.8+: a lookup virou "k=((p=s.seasons)==null?void 0:p[A.currentSeasonIndex])||..." (vod em outra variável)
+            case3_pat_v38 = (r'([a-zA-Z0-9_$]+=\(\(([a-zA-Z0-9_$]+)=([a-zA-Z0-9_$]+)\.seasons\)==null\?void 0:\2\['
+                             + re.escape(S) + r'\.currentSeasonIndex\]\)\|\|)')
+            def _c3_v38(m):
+                vod = m.group(3)
+                pref = new_case3_prefix.replace(r'\1', '', 1).replace(r'}\2', '}', 1)
+                pref = pref.replace('e._autoAdvanceTarget', vod + '._autoAdvanceTarget').replace('e.seasons', vod + '.seasons')
+                return pref + m.group(1)
+            code, n_c3 = re.subn(case3_pat_v38, _c3_v38, code, count=1)
         if n_c3 != 1:
             raise PatchError("player_timestamp_isolation", "Falha ao adaptar case 3 _autoAdvanceTarget!", tier=2, hints=["currentSeasonIndex", "e.seasons"])
         print("[OK] Isolamento de minutagem (playingVod) + avanço automático de episódio aplicados.")
@@ -1582,7 +1599,7 @@ def patch_js_code(code, polyfill_header, app_version="3.5.6", ota_build=1, stric
         code, n_p5 = re.subn(
             r'(case \d+:)this\.buildActiveSources\(([a-zA-Z0-9_$]+),([a-zA-Z0-9_$]+)\);(_context\d+\.n=\d+;)break;',
             lambda m: (
-                f'{m.group(1)}this.activeTagMap=(typeof {EP_VAR}!=="undefined"&&{EP_VAR}&&{EP_VAR}.sourceTags)||e.sourceTags||{{}};'
+                f'{m.group(1)}this.activeTagMap=(typeof {EP_VAR}!=="undefined"&&{EP_VAR}&&{EP_VAR}.sourceTags)||({S}.currentVOD&&{S}.currentVOD.sourceTags)||{{}};'
                 f'{m.group(2)}=window.__saimoSortSources({m.group(2)},this.activeTagMap,({EE}.getPrefs().versaoAudio||"dub"));'
                 f'this.buildActiveSources({m.group(2)},{m.group(3)});{m.group(4)}break;'
             ),
@@ -1592,10 +1609,11 @@ def patch_js_code(code, polyfill_header, app_version="3.5.6", ota_build=1, stric
         if n_p5 != 1:
             raise PatchError("dub_leg_support", "Falha ao adaptar PlayerScreen (series sources)!", tier=2, hints=["buildActiveSources"])
         code, n_p9 = re.subn(
-            r'(case \d+:)this\.buildActiveSources\(e\.sources\|\|\[\],([a-zA-Z0-9_$]+)\);',
+            # v3.8+: o vod do player deixou de se chamar "e" (ex.: s.sources) -> captura o nome
+            r'(case \d+:)this\.buildActiveSources\(([a-zA-Z0-9_$]+)\.sources\|\|\[\],([a-zA-Z0-9_$]+)\);',
             lambda m: (
-                f'{m.group(1)}this.activeTagMap=e.sourceTags||{{}};'
-                f'this.buildActiveSources(window.__saimoSortSources(e.sources||[],this.activeTagMap,({EE}.getPrefs().versaoAudio||"dub")),{m.group(2)});'
+                f'{m.group(1)}this.activeTagMap={m.group(2)}.sourceTags||{{}};'
+                f'this.buildActiveSources(window.__saimoSortSources({m.group(2)}.sources||[],this.activeTagMap,({EE}.getPrefs().versaoAudio||"dub")),{m.group(3)});'
             ),
             code,
             count=1
@@ -2095,7 +2113,7 @@ def patch_js_code(code, polyfill_header, app_version="3.5.6", ota_build=1, stric
                      "buscarImagensDaTemporada", "indicesDoProgresso", "ligarNavegacao", AD + ".hasStreamAddons()"):
             if need not in orig:
                 raise PatchError("ficha_parallel_load", f"Estrutura de loadFullDetails mudou (falta {need})", tier=2, hints=["loadFullDetails", need])
-        m_cast = re.search(r'(e\.cast&&e\.cast\.length>0&&\(this\.castRail\.getElement\(\)\.style\.display="block",this\.castRail\.setCards\(.*?\)\)),this\.renderSimilarTitles\(e\)', orig)
+        m_cast = re.search(r'(e\.cast&&e\.cast\.length>0&&\(this\.castRail\.getElement\(\)\.style\.display="block",this\.castRail\.setCards\(.*?\)\)),(?:this\.ligarNavegacao\(\),)?this\.renderSimilarTitles\(e\)', orig)
         if not m_cast:
             raise PatchError("ficha_parallel_load", "Trecho do elenco não encontrado em loadFullDetails", tier=2, hints=["castRail", "renderSimilarTitles"])
         cast_js = m_cast.group(1)
@@ -2136,7 +2154,7 @@ def patch_js_code(code, polyfill_header, app_version="3.5.6", ota_build=1, stric
             f'var pT=Promise.resolve().then(function(){{return {H}.fetchTMDBDetails(e);}}).then(function(){{_info.tmdb="ok";}},function(x){{_info.tmdb="erro: "+(x&&x.message?x.message:x);_log(x);}}).then(function(){{'
             '_info.tmdb==="ok"&&!e.overview&&(_info.tmdb="sem sinopse");_info.tmdb+=" ("+_seg(Date.now()-_t0)+")";_D.mark&&_D.mark("detalhes: TMDB "+_info.tmdb);'
             'if(!_ok())return;'
-            'try{e.backdrop&&(_t.backdropEl.src=e.backdrop),e.overview&&(_t.synopsisEl.textContent=e.overview),_t.renderBadges(e),_t.renderExtras(e);}catch(x){_log(x);}'
+            'try{(typeof _t.mostrarCapa==="function"?_t.mostrarCapa(e):e.backdrop&&(_t.backdropEl.src=e.backdrop)),e.overview&&(_t.synopsisEl.textContent=e.overview),_t.renderBadges(e),_t.renderExtras(e);}catch(x){_log(x);}'
             'try{_elenco.call(_t);}catch(x){_log(x);}'
             'try{_t.renderSimilarTitles(e);}catch(x){_log(x);try{_t.ligarNavegacao();}catch(_e){}}'
             '});'
