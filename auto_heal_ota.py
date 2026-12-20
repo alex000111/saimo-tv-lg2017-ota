@@ -237,38 +237,131 @@ def call_gemini_api(api_key, system_msg, user_msg):
     raise RuntimeError(f"Gemini API falhou: {last_err}")
 
 
-def call_github_models(token, system_msg, user_msg):
-    models = ["openai/gpt-4.1", "openai/gpt-4o", "openai/gpt-4o-mini"]
-    url = "https://models.github.ai/inference/chat/completions"
+# Limite de entrada do GitHub Models no plano gratuito: ~8 mil tokens por pedido nos modelos maiores.
+# Código JS/Python minificado rende ~3 caracteres por token, então o pedido inteiro fica abaixo de ~22 mil caracteres.
+GH_MODELS_MAX_PROMPT_CHARS = int(os.environ.get("GH_MODELS_MAX_PROMPT_CHARS", "22000"))
+
+
+def _fit_prompt(system_msg, user_msg, max_chars):
+    """Corta o meio do pedido (trechos de contexto) quando ele passa do limite do provedor."""
+    total = len(system_msg) + len(user_msg)
+    if total <= max_chars:
+        return user_msg, False
+    room = max(4000, max_chars - len(system_msg) - 200)
+    head = int(room * 0.65)
+    tail = room - head
+    cut = user_msg[:head] + "\n\n[... contexto cortado para caber no limite do provedor ...]\n\n" + user_msg[-tail:]
+    return cut, True
+
+
+def _post_json(url, payload, headers, timeout=120):
+    """POST que sempre devolve (status, corpo_texto), inclusive em erro HTTP."""
+    req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers=headers, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return resp.status, resp.read().decode("utf-8", "replace"), dict(resp.headers)
+    except urllib.error.HTTPError as exc:
+        body = ""
+        try:
+            body = exc.read().decode("utf-8", "replace")
+        except Exception:
+            pass
+        return exc.code, body, dict(exc.headers or {})
+
+
+def _preview(txt, n=300):
+    txt = (txt or "").replace("\n", " ").strip()
+    return (txt[:n] + "...") if len(txt) > n else (txt or "(vazio)")
+
+
+def call_github_models(token, system_msg, user_msg, models=None):
+    models = models or ["openai/gpt-4.1", "openai/gpt-4o", "openai/gpt-4o-mini"]
+    url = os.environ.get("GH_MODELS_URL", "https://models.github.ai/inference/chat/completions")
+    user_msg, cortado = _fit_prompt(system_msg, user_msg, GH_MODELS_MAX_PROMPT_CHARS)
+    print(f"[AUTO-HEAL] GitHub Models: pedido com {len(system_msg) + len(user_msg)} caracteres"
+          f"{' (cortado para caber no limite)' if cortado else ''}.")
     last_err = None
     for model in models:
         payload = {
             "model": model,
             "temperature": 0.1,
-            "max_tokens": 4096,
+            "max_tokens": 4000,
+            "response_format": {"type": "json_object"},
             "messages": [
                 {"role": "system", "content": system_msg},
                 {"role": "user", "content": user_msg},
             ],
         }
-        req = urllib.request.Request(
-            url,
-            data=json.dumps(payload).encode("utf-8"),
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {token}",
-            },
-            method="POST",
-        )
+        headers = {
+            "Content-Type": "application/json",
+            "Accept": "application/vnd.github+json",
+            "Authorization": f"Bearer {token}",
+            "X-GitHub-Api-Version": "2022-11-28",
+        }
         try:
-            with urllib.request.urlopen(req, timeout=90) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-            text = data["choices"][0]["message"]["content"]
-            return f"github-models/{model}", _extract_json_object(text)
+            status, body, resp_headers = _post_json(url, payload, headers)
         except Exception as exc:
-            last_err = exc
-            print(f"[AUTO-HEAL] GitHub Models {model} indisponível/falhou: {exc}")
+            last_err = f"{model}: falha de rede ({exc})"
+            print(f"[AUTO-HEAL] GitHub Models {model}: falha de rede: {exc}")
+            continue
+        if status != 200:
+            limite = {k: v for k, v in resp_headers.items() if k.lower().startswith(("x-ratelimit", "retry-after"))}
+            last_err = f"{model}: HTTP {status} {_preview(body, 200)}"
+            print(f"[AUTO-HEAL] GitHub Models {model}: HTTP {status} · corpo: {_preview(body)}"
+                  + (f" · limites: {limite}" if limite else ""))
+            continue
+        try:
+            data = json.loads(body)
+        except Exception:
+            last_err = f"{model}: resposta HTTP 200 não é JSON ({_preview(body, 120)})"
+            print(f"[AUTO-HEAL] GitHub Models {model}: HTTP 200 mas o corpo não é JSON: {_preview(body)}")
+            continue
+        choice = (data.get("choices") or [{}])[0]
+        finish = choice.get("finish_reason")
+        content = (choice.get("message") or {}).get("content")
+        usage = data.get("usage") or {}
+        if not content:
+            last_err = f"{model}: resposta vazia (finish_reason={finish})"
+            print(f"[AUTO-HEAL] GitHub Models {model}: resposta vazia · finish_reason={finish} · uso={usage}"
+                  f" · filtros={choice.get('content_filter_results') or data.get('prompt_filter_results') or '-'}")
+            continue
+        try:
+            plan = _extract_json_object(content)
+        except Exception as exc:
+            last_err = f"{model}: conteúdo não é JSON válido ({exc}; finish_reason={finish})"
+            print(f"[AUTO-HEAL] GitHub Models {model}: conteúdo não é JSON (finish_reason={finish}, uso={usage}): {_preview(content)}")
+            continue
+        print(f"[AUTO-HEAL] GitHub Models {model}: OK · finish_reason={finish} · uso={usage}")
+        return f"github-models/{model}", plan
     raise RuntimeError(f"GitHub Models falhou: {last_err}")
+
+
+def ping_ai():
+    """Teste rápido do provedor de IA (sem mexer em nada): python3 auto_heal_ota.py --ping-ai"""
+    sys_msg = "Responda apenas com um objeto JSON."
+    usr_msg = 'Responda exatamente {"ok": true, "modelo": "<seu nome>"}.'
+    ok = False
+    if os.environ.get("GEMINI_API_KEY", "").strip():
+        try:
+            prov, plan = call_gemini_api(os.environ["GEMINI_API_KEY"].strip(), sys_msg, usr_msg)
+            print(f"[PING-IA] Gemini OK ({prov}): {plan}")
+            ok = True
+        except Exception as exc:
+            print(f"[PING-IA] Gemini falhou: {exc}")
+    else:
+        print("[PING-IA] GEMINI_API_KEY não configurada (opcional).")
+    token = os.environ.get("GITHUB_TOKEN", "").strip()
+    if token:
+        for model in ["openai/gpt-4.1", "openai/gpt-4o-mini"]:
+            try:
+                prov, plan = call_github_models(token, sys_msg, usr_msg, models=[model])
+                print(f"[PING-IA] GitHub Models OK ({prov}): {plan}")
+                ok = True
+            except Exception as exc:
+                print(f"[PING-IA] GitHub Models {model} falhou: {exc}")
+    else:
+        print("[PING-IA] GITHUB_TOKEN ausente.")
+    return 0 if ok else 1
 
 
 def request_ai_fix(system_msg, user_msg):
@@ -358,7 +451,11 @@ def main():
     parser.add_argument("--local-ipk", default=None)
     parser.add_argument("--max-ai-attempts", type=int, default=2)
     parser.add_argument("--no-ai", action="store_true", help="Desativa Camada 2 (IA), testando apenas Camada 1 + Camada 3")
+    parser.add_argument("--ping-ai", action="store_true", help="Só testa a conexão com os provedores de IA e sai")
     args = parser.parse_args()
+
+    if args.ping_ai:
+        return ping_ai()
 
     # Layer 1: Standard strict build (structural patcher + full Quality Gate)
     rc = run_build(args.owner, args.repo, force=args.force, resilient=False, local_ipk=args.local_ipk)
