@@ -1,12 +1,12 @@
 {
-  "version": "3.8.2",
-  "build": 2,
-  "tag": "v3.8.2-b2",
+  "version": "3.9.0",
+  "build": 1,
+  "tag": "v3.9.0-b1",
   "file": "saimo-tv.js",
-  "sha256": "17423f7652484df5d7c819377a413082877eb9ba3c4187f447dde146c2f7f0d2",
-  "size": 1483847,
-  "officialSha256": "183f9315116799311afe4c1469778a288600acc5da9f7fe48ad7a677fec5cee0",
-  "updatedAt": "2026-12-20T20:12:44Z",
+  "sha256": "9695c4d339e3c4380349383e95446e0b71cb398c7c755980be40806ed37c8234",
+  "size": 1513903,
+  "officialSha256": "e7b56bbb7e028c3373f22a8ed342c77e383636b11ae9e68e671e1aa9618ceea9",
+  "updatedAt": "2026-12-20T22:59:23Z",
   "repo": "alex000111/saimo-tv-lg2017-ota",
-  "notes": "**TV Box e celular Android**: em algumas redes nada conectava (erro de SSL). O app agora usa o DNS do aparelho quando o DNS seguro falha."
+  "notes": "Novidades da versão 3.9.0:\n\n• Temas: o Saimo agora aceita temas (.saimo) em todos os apps. Um mesmo arquivo muda cores, fundo, textos, ícones, ordem do menu, efeitos de fundo (neve, fogos, confete...) e efeitos ao clicar.\n• Temas de base clara: textos, ícones e botões acompanham as cores do tema.\n• Galeria de temas e guia para criar o seu com uma IA: saimo-tv.com.br/temas\n• Em Ajustes › Temas você escolhe, importa um arquivo .saimo ou baixa da galeria.\n• O ícone do Saimo TV não muda com temas. Nada é desenhado por cima de vídeo."
 }
