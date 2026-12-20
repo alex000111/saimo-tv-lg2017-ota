@@ -38,3 +38,13 @@ Instale o arquivo **`SaimoTV-LG-2017-webOS35-OTA.ipk`** (disponível em [Release
 # com o webOS CLI (ares) e a TV já cadastrada como "tv"
 ares-install --device tv SaimoTV-LG-2017-webOS35-OTA.ipk
 ```
+
+## Auto-reparo por IA (opcional)
+
+Quando uma versão nova do Saimo quebra algum ajuste, o robô pode pedir a uma IA uma correção e só a publica se passar 100% no Quality Gate. A IA usada é o **Gemini** (o GitHub Models, usado antes, foi descontinuado em 30/07/2026).
+
+1. Crie uma chave grátis em [Google AI Studio](https://aistudio.google.com/apikey).
+2. No GitHub: **Settings → Secrets and variables → Actions → New repository secret**, nome `GEMINI_API_KEY`.
+3. Para testar: **Actions → Auto-Update Saimo TV LG 2017 (OTA) → Run workflow**, marque **testar_ia**. Não publica nada.
+
+Sem a chave, o robô continua funcionando: se algo quebrar, ele não publica e abre uma issue.

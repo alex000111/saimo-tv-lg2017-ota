@@ -11,6 +11,11 @@ on:
         required: false
         default: false
         type: boolean
+      testar_ia:
+        description: 'Só testar a conexão com a IA do auto-reparo (não publica nada)'
+        required: false
+        default: false
+        type: boolean
   push:
     branches: [ main ]
     paths:
@@ -57,8 +62,16 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Testar IA do auto-reparo (manual)
+        if: github.event.inputs.testar_ia == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python3 auto_heal_ota.py --ping-ai
+
       - name: Check Saimo TV official release & build OTA (Auto-Healing 3 camadas)
         id: build
+        if: github.event.inputs.testar_ia != 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
