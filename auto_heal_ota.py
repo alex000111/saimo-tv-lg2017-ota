@@ -4,8 +4,8 @@ Orquestrador Auto-Healing do Saimo TV LG 2017 OTA.
 
 Fluxo de 3 camadas para corrigir falhas automaticamente e aplicar a atualização OTA com segurança:
   Camada 1: Roda build_ota.py em modo estrito (patcher estrutural + Quality Gate completo).
-  Camada 2: Se falhar em um novo IPK oficial, aciona auto-reparo por IA (Gemini API se
-            GEMINI_API_KEY estiver configurada, ou GitHub Models nativo via GITHUB_TOKEN),
+  Camada 2: Se falhar em um novo IPK oficial, aciona auto-reparo por IA (Gemini API, segredo
+            GEMINI_API_KEY; o GitHub Models foi descontinuado em 30/07/2026),
             aplica correção cirúrgica apenas em adaptar_ipk_lg2017.py / tests/verify_ota_build.js,
             e exige aprovação 100% no Quality Gate estrito (Chromium 38/53 + OTA Watchdog).
   Camada 3: Se o auto-reparo por IA não resolver e a falha for apenas em patch opcional (Tier 2),
@@ -206,34 +206,42 @@ def _extract_json_object(text):
     return json.loads(text)
 
 
-def call_gemini_api(api_key, system_msg, user_msg):
-    models = ["gemini-2.5-pro", "gemini-2.5-flash"]
+GEMINI_MODELS = [m.strip() for m in os.environ.get(
+    "GEMINI_MODELS", "gemini-flash-latest,gemini-3.6-flash,gemini-2.5-flash").split(",") if m.strip()]
+
+
+def call_gemini_api(api_key, system_msg, user_msg, models=None):
     last_err = None
-    for model in models:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+    for model in (models or GEMINI_MODELS):
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
         payload = {
             "systemInstruction": {"parts": [{"text": system_msg}]},
             "contents": [{"role": "user", "parts": [{"text": user_msg}]}],
-            "generationConfig": {
-                "temperature": 0.1,
-                "responseMimeType": "application/json",
-            },
+            "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json"},
         }
-        req = urllib.request.Request(
-            url,
-            data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
         try:
-            with urllib.request.urlopen(req, timeout=90) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-            parts = data["candidates"][0]["content"]["parts"]
-            text = "".join(p.get("text", "") for p in parts)
-            return f"gemini/{model}", _extract_json_object(text)
+            status, body, _h = _post_json(url, payload, {"Content-Type": "application/json", "x-goog-api-key": api_key})
         except Exception as exc:
-            last_err = exc
-            print(f"[AUTO-HEAL] Gemini {model} indisponível/falhou: {exc}")
+            last_err = f"{model}: falha de rede ({exc})"
+            print(f"[AUTO-HEAL] Gemini {model}: falha de rede: {exc}")
+            continue
+        if status != 200:
+            last_err = f"{model}: HTTP {status} {_preview(body, 200)}"
+            print(f"[AUTO-HEAL] Gemini {model}: HTTP {status} · {_preview(body)}")
+            continue
+        try:
+            data = json.loads(body)
+            cand = (data.get("candidates") or [{}])[0]
+            text = "".join(p.get("text", "") for p in ((cand.get("content") or {}).get("parts") or []))
+            if not text:
+                raise ValueError(f"resposta vazia (finishReason={cand.get('finishReason')}, bloqueio={data.get('promptFeedback')})")
+            plan = _extract_json_object(text)
+        except Exception as exc:
+            last_err = f"{model}: {exc}"
+            print(f"[AUTO-HEAL] Gemini {model}: resposta inválida: {exc} · {_preview(body, 200)}")
+            continue
+        print(f"[AUTO-HEAL] Gemini {model}: OK · uso={data.get('usageMetadata')}")
+        return f"gemini/{model}", plan
     raise RuntimeError(f"Gemini API falhou: {last_err}")
 
 
@@ -310,6 +318,8 @@ def call_github_models(token, system_msg, user_msg, models=None):
             print(f"[AUTO-HEAL] GitHub Models {model}: HTTP {status} · corpo: {_preview(body)}"
                   + (f" · limites: {limite}" if limite else ""))
             continue
+        if body.strip() == "OK":
+            raise RuntimeError("GitHub Models foi descontinuado em 30/07/2026: o endpoint só responde 'OK'.")
         try:
             data = json.loads(body)
         except Exception:
@@ -337,75 +347,34 @@ def call_github_models(token, system_msg, user_msg, models=None):
 
 
 def ping_ai():
-    """Teste rápido do provedor de IA (sem mexer em nada): python3 auto_heal_ota.py --ping-ai"""
+    """Teste rápido do provedor de IA (não mexe em nada): python3 auto_heal_ota.py --ping-ai"""
     sys_msg = "Responda apenas com um objeto JSON."
-    usr_msg = 'Responda exatamente {"ok": true, "modelo": "<seu nome>"}.'
-    ok = False
-    if os.environ.get("GEMINI_API_KEY", "").strip():
-        try:
-            prov, plan = call_gemini_api(os.environ["GEMINI_API_KEY"].strip(), sys_msg, usr_msg)
-            print(f"[PING-IA] Gemini OK ({prov}): {plan}")
-            ok = True
-        except Exception as exc:
-            print(f"[PING-IA] Gemini falhou: {exc}")
-    else:
-        print("[PING-IA] GEMINI_API_KEY não configurada (opcional).")
-    token = os.environ.get("GITHUB_TOKEN", "").strip()
-    if token:
-        # Rede do runner: outros hosts respondem normalmente? (para separar bloqueio de rede de problema da API)
-        for teste in ("https://api.github.com/zen", "https://generativelanguage.googleapis.com/v1beta/models",
-                      "https://models.inference.ai.azure.com/models", "https://models.github.ai/"):
-            try:
-                with urllib.request.urlopen(urllib.request.Request(teste, headers={"User-Agent": "saimo-ota"}), timeout=30) as resp:
-                    print(f"[PING-IA] rede {teste}: HTTP {resp.status} · {resp.headers.get('Content-Type')} · server={resp.headers.get('Server')} · {_preview(resp.read().decode('utf-8', 'replace'), 100)}")
-            except urllib.error.HTTPError as exc:
-                print(f"[PING-IA] rede {teste}: HTTP {exc.code} · server={exc.headers.get('Server') if exc.headers else '-'} · {_preview(exc.read().decode('utf-8', 'replace'), 100)}")
-            except Exception as exc:
-                print(f"[PING-IA] rede {teste}: falha {exc}")
-        print(f"[PING-IA] proxies no ambiente: { {k: v for k, v in os.environ.items() if 'proxy' in k.lower()} or 'nenhum' }")
-        # Diagnóstico bruto: catálogo de modelos e uma chamada mínima, com cabeçalhos da resposta
-        for ver in ("2022-11-28", "2026-03-10"):
-            hdr = {"Accept": "application/vnd.github+json", "Authorization": f"Bearer {token}", "X-GitHub-Api-Version": ver}
-            try:
-                req = urllib.request.Request("https://models.github.ai/catalog/models", headers=hdr)
-                with urllib.request.urlopen(req, timeout=60) as resp:
-                    body = resp.read().decode("utf-8", "replace")
-                    print(f"[PING-IA] catálogo (API {ver}): HTTP {resp.status} · {resp.headers.get('Content-Type')} · {_preview(body, 160)}")
-            except urllib.error.HTTPError as exc:
-                print(f"[PING-IA] catálogo (API {ver}): HTTP {exc.code} · {_preview(exc.read().decode('utf-8', 'replace'), 200)}")
-            except Exception as exc:
-                print(f"[PING-IA] catálogo (API {ver}): falha {exc}")
-            st, body, rh = _post_json(
-                os.environ.get("GH_MODELS_URL", "https://models.github.ai/inference/chat/completions"),
-                {"model": "openai/gpt-4o-mini", "messages": [{"role": "user", "content": "diga oi"}]},
-                dict(hdr, **{"Content-Type": "application/json"}),
-            )
-            print(f"[PING-IA] chat bruto (API {ver}): HTTP {st} · Content-Type={rh.get('Content-Type') or rh.get('content-type')}"
-                  f" · cabeçalhos={ {k: v for k, v in rh.items() if k.lower() in ('server', 'x-github-request-id', 'content-length', 'via', 'x-ms-request-id', 'location')} }"
-                  f" · corpo={_preview(body, 200)}")
-        for model in ["openai/gpt-4.1", "openai/gpt-4o-mini"]:
-            try:
-                prov, plan = call_github_models(token, sys_msg, usr_msg, models=[model])
-                print(f"[PING-IA] GitHub Models OK ({prov}): {plan}")
-                ok = True
-            except Exception as exc:
-                print(f"[PING-IA] GitHub Models {model} falhou: {exc}")
-    else:
-        print("[PING-IA] GITHUB_TOKEN ausente.")
-    return 0 if ok else 1
+    usr_msg = 'Responda exatamente {"ok": true}.'
+    key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not key:
+        print("[PING-IA] GEMINI_API_KEY não configurada: a Camada 2 (IA) fica desligada. "
+              "Crie uma chave grátis em https://aistudio.google.com/apikey e salve como segredo GEMINI_API_KEY.")
+        return 1
+    try:
+        prov, plan = call_gemini_api(key, sys_msg, usr_msg)
+        print(f"[PING-IA] OK: {prov} respondeu {plan}")
+        return 0
+    except Exception as exc:
+        print(f"[PING-IA] Gemini falhou: {exc}")
+        return 1
 
 
 def request_ai_fix(system_msg, user_msg):
     gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
-    gh_token = os.environ.get("GITHUB_TOKEN", "").strip()
     if gemini_key:
-        try:
-            return call_gemini_api(gemini_key, system_msg, user_msg)
-        except Exception as exc:
-            print(f"[AUTO-HEAL] Fallback de Gemini para GitHub Models: {exc}")
-    if gh_token:
+        return call_gemini_api(gemini_key, system_msg, user_msg)
+    gh_token = os.environ.get("GITHUB_TOKEN", "").strip()
+    if gh_token and os.environ.get("USE_GITHUB_MODELS") == "1":
         return call_github_models(gh_token, system_msg, user_msg)
-    raise RuntimeError("Nenhum provedor de IA disponível (GEMINI_API_KEY e GITHUB_TOKEN ausentes).")
+    raise RuntimeError(
+        "IA de auto-reparo indisponível: configure o segredo GEMINI_API_KEY no repositório "
+        "(o GitHub Models foi descontinuado em 30/07/2026 e hoje só responde 'OK')."
+    )
 
 
 def validate_and_apply_edits(plan):
@@ -519,7 +488,10 @@ def main():
 
     # Layer 2: AI Auto-Repair (verified by 100% STRICT build + ALL 3 Quality Gates!)
     ai_notes = []
-    if not args.no_ai and (os.environ.get("GEMINI_API_KEY") or os.environ.get("GITHUB_TOKEN")):
+    if not args.no_ai and not os.environ.get("GEMINI_API_KEY") and os.environ.get("USE_GITHUB_MODELS") != "1":
+        ai_notes.append("IA desligada: falta o segredo GEMINI_API_KEY (o GitHub Models foi descontinuado em 30/07/2026).")
+        print(f"[AUTO-HEAL] {ai_notes[-1]}")
+    if not args.no_ai and (os.environ.get("GEMINI_API_KEY") or os.environ.get("USE_GITHUB_MODELS") == "1"):
         print(f"\n==============================================================")
         print(f"  [CAMADA 2] INICIANDO AUTO-REPARO POR IA PARA v{official_ver}")
         print(f"==============================================================")
