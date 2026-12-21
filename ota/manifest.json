@@ -1,12 +1,12 @@
 {
-  "version": "3.9.2",
+  "version": "3.9.4",
   "build": 1,
-  "tag": "v3.9.2-b1",
+  "tag": "v3.9.4-b1",
   "file": "saimo-tv.js",
-  "sha256": "eb52ba657d926e4c983ee9905b050e018d70331dffaaf75523e3c6ce62df8c12",
+  "sha256": "8e9a7c2f4407aca3e2393aa83f7ac4426b28396a771e8ef36256f6af43e1c63a",
   "size": 1514318,
-  "officialSha256": "e1a61ac2a527f9466ce4bdb3e039a506f2ef5a1563183e7f8ef72c728e3d9300",
-  "updatedAt": "2026-12-21T11:25:26Z",
+  "officialSha256": "e024b536c0f7023ca94b707fea08860d4b5addb15c071fa35b2c4620b8f622a6",
+  "updatedAt": "2026-12-21T20:38:59Z",
   "repo": "alex000111/saimo-tv-lg2017-ota",
-  "notes": "Novidades da versão 3.9.2:\n\n• Novo tema oficial Aurora Neon (aurora em vídeo, cometa, vidro líquido, sons): baixe em saimo-tv.com.br/temas.\n• Trocar de tema no site e nas TVs Samsung e LG não deixa mais textos e ícones do tema anterior.\n• Neve e outros acúmulos no menu de cima em todos os apps, inclusive com vídeo na tela.\n• Mac, Windows e Linux: ícones coloridos do tema aparecem com as cores do desenho.\n• Windows e Linux: a neve acumulada ficou contínua, sem bolinhas soltas."
+  "notes": "Novidades da versão 3.9.4:\n\n• Mac: agora dá para adicionar uma lista a partir de um arquivo .m3u ou .m3u8 do computador (Ajustes > Adicionar lista > Abrir arquivo).\n• Windows e Linux: quando um canal não abre, o app anota no falhas.txt o servidor e o motivo, para facilitar achar o problema.\n• Windows: a atualização automática diz qual arquivo falhou, e o aviso de OpenGL explica quando a pasta \"mesa\" sumiu."
 }
