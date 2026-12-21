@@ -1,12 +1,12 @@
 {
-  "version": "3.9.0",
+  "version": "3.9.1",
   "build": 1,
-  "tag": "v3.9.0-b1",
+  "tag": "v3.9.1-b1",
   "file": "saimo-tv.js",
-  "sha256": "9695c4d339e3c4380349383e95446e0b71cb398c7c755980be40806ed37c8234",
+  "sha256": "ac0fb162117ca6990ea23f2075dd8ecd351947f59b3c4f429574e6b356ae38a2",
   "size": 1513903,
-  "officialSha256": "e7b56bbb7e028c3373f22a8ed342c77e383636b11ae9e68e671e1aa9618ceea9",
-  "updatedAt": "2026-12-20T22:59:23Z",
+  "officialSha256": "48832baa7e229a6b30b1c4434a4373f19f03b5a54eab84fe9bb3978839dd23b9",
+  "updatedAt": "2026-12-21T03:23:59Z",
   "repo": "alex000111/saimo-tv-lg2017-ota",
-  "notes": "Novidades da versão 3.9.0:\n\n• Temas: o Saimo agora aceita temas (.saimo) em todos os apps. Um mesmo arquivo muda cores, fundo, textos, ícones, ordem do menu, efeitos de fundo (neve, fogos, confete...) e efeitos ao clicar.\n• Temas de base clara: textos, ícones e botões acompanham as cores do tema.\n• Galeria de temas e guia para criar o seu com uma IA: saimo-tv.com.br/temas\n• Em Ajustes › Temas você escolhe, importa um arquivo .saimo ou baixa da galeria.\n• O ícone do Saimo TV não muda com temas. Nada é desenhado por cima de vídeo."
+  "notes": "Novidades da versão 3.9.1:\n\n• Celular: temas com imagem de fundo agora mostram a imagem (antes a aurora do app ficava por cima).\n• Segue tudo da 3.9.0: temas .saimo em todos os apps, tema claro, galeria e guia em saimo-tv.com.br/temas."
 }
