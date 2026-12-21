@@ -1,12 +1,12 @@
 {
-  "version": "3.9.1",
+  "version": "3.9.2",
   "build": 1,
-  "tag": "v3.9.1-b1",
+  "tag": "v3.9.2-b1",
   "file": "saimo-tv.js",
-  "sha256": "ac0fb162117ca6990ea23f2075dd8ecd351947f59b3c4f429574e6b356ae38a2",
-  "size": 1513903,
-  "officialSha256": "48832baa7e229a6b30b1c4434a4373f19f03b5a54eab84fe9bb3978839dd23b9",
-  "updatedAt": "2026-12-21T03:23:59Z",
+  "sha256": "eb52ba657d926e4c983ee9905b050e018d70331dffaaf75523e3c6ce62df8c12",
+  "size": 1514318,
+  "officialSha256": "e1a61ac2a527f9466ce4bdb3e039a506f2ef5a1563183e7f8ef72c728e3d9300",
+  "updatedAt": "2026-12-21T11:25:26Z",
   "repo": "alex000111/saimo-tv-lg2017-ota",
-  "notes": "Novidades da versão 3.9.1:\n\n• Celular: temas com imagem de fundo agora mostram a imagem (antes a aurora do app ficava por cima).\n• Segue tudo da 3.9.0: temas .saimo em todos os apps, tema claro, galeria e guia em saimo-tv.com.br/temas."
+  "notes": "Novidades da versão 3.9.2:\n\n• Novo tema oficial Aurora Neon (aurora em vídeo, cometa, vidro líquido, sons): baixe em saimo-tv.com.br/temas.\n• Trocar de tema no site e nas TVs Samsung e LG não deixa mais textos e ícones do tema anterior.\n• Neve e outros acúmulos no menu de cima em todos os apps, inclusive com vídeo na tela.\n• Mac, Windows e Linux: ícones coloridos do tema aparecem com as cores do desenho.\n• Windows e Linux: a neve acumulada ficou contínua, sem bolinhas soltas."
 }
