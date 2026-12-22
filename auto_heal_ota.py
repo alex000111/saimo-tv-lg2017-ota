@@ -15,6 +15,7 @@ Fluxo de 3 camadas para corrigir falhas automaticamente e aplicar a atualizaçã
 """
 import argparse
 import json
+import time
 import os
 import py_compile
 import re
@@ -207,7 +208,8 @@ def _extract_json_object(text):
 
 
 GEMINI_MODELS = [m.strip() for m in os.environ.get(
-    "GEMINI_MODELS", "gemini-flash-latest,gemini-3.6-flash,gemini-2.5-flash").split(",") if m.strip()]
+    "GEMINI_MODELS", "gemini-flash-latest,gemini-3.6-flash,gemini-3.5-flash-lite").split(",") if m.strip()]
+GEMINI_TIMEOUT = int(os.environ.get("GEMINI_TIMEOUT", "300"))
 
 
 def call_gemini_api(api_key, system_msg, user_msg, models=None):
@@ -219,11 +221,22 @@ def call_gemini_api(api_key, system_msg, user_msg, models=None):
             "contents": [{"role": "user", "parts": [{"text": user_msg}]}],
             "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json"},
         }
-        try:
-            status, body, _h = _post_json(url, payload, {"Content-Type": "application/json", "x-goog-api-key": api_key})
-        except Exception as exc:
-            last_err = f"{model}: falha de rede ({exc})"
-            print(f"[AUTO-HEAL] Gemini {model}: falha de rede: {exc}")
+        status, body = None, ""
+        for tentativa in range(2):
+            try:
+                status, body, _h = _post_json(url, payload, {"Content-Type": "application/json", "x-goog-api-key": api_key},
+                                              timeout=GEMINI_TIMEOUT)
+            except Exception as exc:
+                status, body = None, str(exc)
+            # 429/503 ("high demand") costumam passar em segundos: espera e tenta de novo uma vez
+            if status in (429, 500, 503) and tentativa == 0:
+                print(f"[AUTO-HEAL] Gemini {model}: HTTP {status}, tentando de novo em 20 s...")
+                time.sleep(20)
+                continue
+            break
+        if status is None:
+            last_err = f"{model}: falha de rede ({body})"
+            print(f"[AUTO-HEAL] Gemini {model}: falha de rede: {body}")
             continue
         if status != 200:
             last_err = f"{model}: HTTP {status} {_preview(body, 200)}"
