@@ -280,6 +280,9 @@ function buildDOMEnv(chromeVer) {
   const winTarget = new EventTarget();
   const sandbox = {
     console,
+    // atob/btoa existem desde o Chromium 4 (a v3.11 usa atob ao carregar)
+    atob: (s) => Buffer.from(String(s), "base64").toString("binary"),
+    btoa: (s) => Buffer.from(String(s), "binary").toString("base64"),
     setTimeout: (fn, ms) => { scheduledTimeouts.push({ fn, ms }); return scheduledTimeouts.length; },
     clearTimeout: () => {},
     setInterval: () => 1,

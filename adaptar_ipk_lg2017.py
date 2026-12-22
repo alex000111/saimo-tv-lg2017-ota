@@ -1931,7 +1931,8 @@ def patch_js_code(code, polyfill_header, app_version="3.5.6", ota_build=1, stric
             raise PatchError("ondemand_catalog_pagination", "Falha ao remover limite de 240 itens em mostrarResultados!", tier=2, hints=["mostrarResultados"])
 
         # Replace 35-item A-Z rail in filterAndPopulateRails with full 50k+ paginated catalog
-        az_pat = r'var s=Array\.from\(i\.values\(\)\);if\(s\.length>0\)\{var [a-zA-Z0-9_$]+=s\.slice\(0,35\)\.sort\(function\(o,l\)\{return o\.title\.localeCompare\(l\.title\);\}\),[a-zA-Z0-9_$]+=new ' + re.escape(RAIL) + r'\("Explorar de A a Z",!1\);[^}]+\}'
+        # v3.10+: os nomes das variáveis mudaram (ex.: var a=Array.from(r.values()) e sort(function(c,d)))
+        az_pat = r'var ([a-zA-Z0-9_$]+)=Array\.from\(([a-zA-Z0-9_$]+)\.values\(\)\);if\(\1\.length>0\)\{var [a-zA-Z0-9_$]+=\1\.slice\(0,35\)\.sort\(function\(([a-zA-Z0-9_$]+),([a-zA-Z0-9_$]+)\)\{return \3\.title\.localeCompare\(\4\.title\);\}\),[a-zA-Z0-9_$]+=new ' + re.escape(RAIL) + r'\("Explorar de A a Z",!1\);[^}]+\}'
         m_fp = re.search(r'\{key:"filterAndPopulateRails",value:function filterAndPopulateRails\(\)\{var ([a-zA-Z0-9_$]+)=this;', code)
         fp_this = m_fp.group(1) if m_fp else "_this245"
         new_az = (
@@ -1950,10 +1951,10 @@ def patch_js_code(code, polyfill_header, app_version="3.5.6", ota_build=1, stric
             '};'
             f'Promise.all([{H}.fetchFichas(),{H}.fetchDetalhes().catch(function(){{return new Map();}})]).then(function(_res){{'
             f'var _items=_res[0]||[];if(_items.length>0){{{S}.vodItems=_items;_mountFull(_items);}}'
-            'else{var s=Array.from(i.values());if(s.length>0)_mountFull(s);}'
+            'else{var s=Array.from(__MAPA__.values());if(s.length>0)_mountFull(s);}'
             '}).catch(function(){});'
         )
-        code, n_az = re.subn(az_pat, lambda _m: new_az, code, count=1)
+        code, n_az = re.subn(az_pat, lambda _m: new_az.replace('__MAPA__', _m.group(2)), code, count=1)
         if n_az != 1:
             raise PatchError("ondemand_catalog_pagination", "Falha ao habilitar catálogo completo paginado em filterAndPopulateRails!", tier=2, hints=["filterAndPopulateRails", "Explorar de A a Z"])
 
@@ -1965,6 +1966,16 @@ def patch_js_code(code, polyfill_header, app_version="3.5.6", ota_build=1, stric
             code,
             count=1
         )
+        if n_ct != 1:
+            # v3.10+: p=Bi(d,function(m){return Ws(m.title);}).slice(0,35);u.push({titulo:"Explorar de A a Z",itens:p});
+            cat_tail_v310 = (r'([a-zA-Z0-9_$]+)=[a-zA-Z0-9_$]+\(([a-zA-Z0-9_$]+),function\(([a-zA-Z0-9_$]+)\)\{return [a-zA-Z0-9_$]+\(\3\.title\);\}\)'
+                             r'\.slice\(0,35\);[a-zA-Z0-9_$]+\.push\(\{titulo:"Explorar de A a Z",itens:\1\}\);(.*?)(case \d+:)return (_context\d+)\.a\(2\);')
+            code, n_ct = re.subn(
+                cat_tail_v310,
+                lambda m: m.group(4) + m.group(5) + 'this.renderPagedCatalog(' + m.group(2) + ',"Cat\\xE1logo completo ("+e+")",0);return ' + m.group(6) + '.a(2);',
+                code,
+                count=1
+            )
         if n_ct != 1:
             raise PatchError("ondemand_catalog_pagination", "Falha ao habilitar catálogo completo paginado em mostrarCategoria!", tier=2, hints=["mostrarCategoria", "Explorar de A a Z"])
 
@@ -1994,8 +2005,10 @@ def patch_js_code(code, polyfill_header, app_version="3.5.6", ota_build=1, stric
             resolved = resolve_vars(val)
             return f"{prop}:{resolved};{prop}:{val}"
 
+        # Só declarações CSS de verdade: propriedade logo após "{", ";", aspas ou espaço, e valor sem aspas/"?"/"=".
+        # Sem isso, a v3.11 casou JS (ex.: textContent=x?H:te?...:"var(--fonte-titulo, inherit)") e quebrou a sintaxe.
         code, var_count = re.subn(
-            r'([a-zA-Z\-]+)\s*:\s*([^;{}]*var\(--[^;{}]+)',
+            r'(?<=[{;"\'\s])([a-zA-Z\-]+)\s*:\s*([^;{}"\'?=]*var\(--[^;{}"\']+)',
             replace_css_var_decl,
             code
         )
