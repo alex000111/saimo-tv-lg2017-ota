@@ -1,12 +1,12 @@
 {
-  "version": "3.11.0",
+  "version": "3.11.1",
   "build": 1,
-  "tag": "v3.11.0-b1",
+  "tag": "v3.11.1-b1",
   "file": "saimo-tv.js",
-  "sha256": "f4cf5186301ec686eeb1542d584a0bb541424451f33fc31cbc09c03cdd6f10e8",
-  "size": 1574199,
-  "officialSha256": "8247d52cb8e510b94c45c18f306c6ed0d98c77a85036e6634fbe48bda5736296",
-  "updatedAt": "2026-12-22T05:49:50Z",
+  "sha256": "deb467a17ff1798d73708ea4d5400206ddc534d8796050a8c499b0c3f212f63a",
+  "size": 1575078,
+  "officialSha256": "99b5d09306ec234aba84293ae168dffa55b9a6602cf19367bf52ddae1a904883",
+  "updatedAt": "2026-12-22T18:35:11Z",
   "repo": "alex000111/saimo-tv-lg2017-ota",
-  "notes": "Novidades da versão 3.11.0:\n\n• TVs Samsung e LG: o On Demand não trava mais ao abrir. A lista de filmes e séries é lida aos poucos, sem prender a tela.\n• TVs Samsung e LG: navegação mais leve entre as capas; a Busca e os detalhes abrem mais rápido, e o Voltar devolve à capa que você abriu.\n• TVs Samsung e LG: o tema escolhido volta sozinho quando o app abre.\n• Temas .saimo: agora dá para mudar os botões dos players (cor, formato, tamanho, brilho e ícones).\n• Temas: enfeites nas fotos do elenco, como gorro de Natal, coroa ou moldura.\n• Com o menu de lado, a imagem do filme ocupa a tela inteira, sem emenda atrás do menu.\n• Tema Natal Saimo 1.2.0: players do canal e do filme redesenhados e gorro no elenco.\n• Roku: a neve do tema cobre o cartão inteiro e as fotos não perdem mais os cantos com o menu de lado.\n• iPhone e Mac: o marcador e as figuras da barra do tema ficam no lugar certo.\n• O guia para criar temas foi atualizado com as novas opções."
+  "notes": "Novidades da versão 3.11.1:\n\n• Temas se atualizam sozinhos: quando sai versão nova de um tema que você baixou, o app baixa e aplica sem você fazer nada, ao abrir ou com o app em uso. O que você está assistindo não para.\n• Mac e iPhone: com o tema de Natal, o toque em cartões e categorias às vezes não abria nada. Corrigido.\n• Mac: o contorno do cartão escolhido não aparece mais cortado em cima.\n• Celular Android: quando a tela se refaz (tema novo, por exemplo), o app volta para a aba em que você estava.\n• Windows e Linux: tema baixa mais rápido."
 }
