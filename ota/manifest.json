@@ -1,12 +1,12 @@
 {
-  "version": "3.11.1",
+  "version": "3.12.0",
   "build": 1,
-  "tag": "v3.11.1-b1",
+  "tag": "v3.12.0-b1",
   "file": "saimo-tv.js",
-  "sha256": "deb467a17ff1798d73708ea4d5400206ddc534d8796050a8c499b0c3f212f63a",
-  "size": 1575078,
-  "officialSha256": "99b5d09306ec234aba84293ae168dffa55b9a6602cf19367bf52ddae1a904883",
-  "updatedAt": "2026-12-22T18:35:11Z",
+  "sha256": "0063713d6b7bdedd99f35c510a1e6a5fe38322b0692fe0bf154f50114b57ec54",
+  "size": 1610852,
+  "officialSha256": "87a00df5ce977254d4d45c6f6ed83bea45d5c7926b3954d7cfb8488db83fef18",
+  "updatedAt": "2026-12-24T04:22:32Z",
   "repo": "alex000111/saimo-tv-lg2017-ota",
-  "notes": "Novidades da versão 3.11.1:\n\n• Temas se atualizam sozinhos: quando sai versão nova de um tema que você baixou, o app baixa e aplica sem você fazer nada, ao abrir ou com o app em uso. O que você está assistindo não para.\n• Mac e iPhone: com o tema de Natal, o toque em cartões e categorias às vezes não abria nada. Corrigido.\n• Mac: o contorno do cartão escolhido não aparece mais cortado em cima.\n• Celular Android: quando a tela se refaz (tema novo, por exemplo), o app volta para a aba em que você estava.\n• Windows e Linux: tema baixa mais rápido."
+  "notes": "Novidades da versão 3.12.0:\n\n• Temas, Ao vivo em painéis: o tema pode montar a tela Ao vivo em caixas separadas (menu, categorias, canais, vídeo e programação), na ordem, na largura e nas cores que quiser. Assistindo um canal, aperte esquerda e a tela abre com o vídeo tocando na janela. No celular deitado, use o botão Canais.\n• Temas, fileiras: ordene por tipo, por gênero ou do seu jeito, e esconda as que não quiser.\n• Temas: capas deitadas usam a imagem deitada do título, e o botão \"Pular abertura\" também muda com o tema.\n• Janelas de sinopse e avisos têm sempre fundo sólido, para o texto ficar legível.\n• Roku: telas que apareciam vazias voltaram a mostrar o conteúdo.\n• Windows e Linux: temas agora mudam letras, foco, sons e vídeo de fundo; o Saimo Connect controla filmes e séries.\n• TVs Samsung e LG: a lista de fontes rola junto com o controle.\n• O logo do Saimo TV no menu ficou maior e sem a moldura escura na Roku, nas TVs Samsung e LG, no Windows e no Linux.\n• O guia de temas foi atualizado, com receitas prontas para copiar."
 }
