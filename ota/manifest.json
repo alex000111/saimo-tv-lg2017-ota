@@ -1,12 +1,12 @@
 {
-  "version": "3.12.0",
+  "version": "3.13.0",
   "build": 1,
-  "tag": "v3.12.0-b1",
+  "tag": "v3.13.0-b1",
   "file": "saimo-tv.js",
-  "sha256": "0063713d6b7bdedd99f35c510a1e6a5fe38322b0692fe0bf154f50114b57ec54",
-  "size": 1610852,
-  "officialSha256": "87a00df5ce977254d4d45c6f6ed83bea45d5c7926b3954d7cfb8488db83fef18",
-  "updatedAt": "2026-12-24T04:22:32Z",
+  "sha256": "0e4b940ae084ccde9787238e00083f6c6dc496d3fd20c56823e3dd5aa268f255",
+  "size": 1623473,
+  "officialSha256": "aba403f5a567914e4775a62758f207d8b1b370b65402bc100201f1b8332c6651",
+  "updatedAt": "2026-12-25T04:00:43Z",
   "repo": "alex000111/saimo-tv-lg2017-ota",
-  "notes": "Novidades da versão 3.12.0:\n\n• Temas, Ao vivo em painéis: o tema pode montar a tela Ao vivo em caixas separadas (menu, categorias, canais, vídeo e programação), na ordem, na largura e nas cores que quiser. Assistindo um canal, aperte esquerda e a tela abre com o vídeo tocando na janela. No celular deitado, use o botão Canais.\n• Temas, fileiras: ordene por tipo, por gênero ou do seu jeito, e esconda as que não quiser.\n• Temas: capas deitadas usam a imagem deitada do título, e o botão \"Pular abertura\" também muda com o tema.\n• Janelas de sinopse e avisos têm sempre fundo sólido, para o texto ficar legível.\n• Roku: telas que apareciam vazias voltaram a mostrar o conteúdo.\n• Windows e Linux: temas agora mudam letras, foco, sons e vídeo de fundo; o Saimo Connect controla filmes e séries.\n• TVs Samsung e LG: a lista de fontes rola junto com o controle.\n• O logo do Saimo TV no menu ficou maior e sem a moldura escura na Roku, nas TVs Samsung e LG, no Windows e no Linux.\n• O guia de temas foi atualizado, com receitas prontas para copiar."
+  "notes": "- **Conta Saimo**: a sincronia entre aparelhos foi refeita em todos os apps. Listas, add-ons, favoritos e \"Continuar assistindo\" chegam assim que o app abre, aparecem na hora na tela e o que você remove num aparelho não volta mais no outro.\n- **Perfis**: o PIN e o modo Kids não se perdem mais na sincronia.\n- **iPhone e iPad**: as mudanças feitas no aparelho agora vão para a conta.\n- **Windows e Linux**: passam a receber da conta os guias de programação, as listas editadas, os canais regionais e a senha do controle parental.\n- **Celular Android**: a lista que vem da conta aparece sem precisar fechar e abrir o app.\n- **TV Box e TVs**: listas novas entram na tela aberta, sem reiniciar.\n- **Roku**: guarda mais dados sem encher a memória, e a chave do Debrid vem da conta.\n- **Fire TV Vega**: listas grandes não fecham mais o app.\n- **Mac**: numa janela estreita, o menu do topo não cobre mais os Ajustes."
 }
