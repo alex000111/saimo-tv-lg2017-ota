@@ -26,6 +26,7 @@ const degradedSet = new Set(
     : []
 );
 const isDegraded = (id) => degradedSet.has(id);
+const isNative = (id) => !!(patchReport && patchReport.patches && patchReport.patches[id] && patchReport.patches[id].status === "native");
 
 const patchedCode = fs.readFileSync(patchedPath, "utf8");
 const loaderCode = fs.readFileSync(loaderPath, "utf8");
@@ -35,7 +36,7 @@ const mBoot = /window\.__saimoTVIniciado\)\{.*?new ([a-zA-Z0-9_$]+)\(\)/.exec(pa
 const mState = /([a-zA-Z0-9_$]+)\.currentScreen==="player"/.exec(patchedCode);
 const mCat = /([a-zA-Z0-9_$]+)\.fetchDestaques\(\)/.exec(patchedCode);
 const mPrefs = /(?<![.\w])(?!this\b)([a-zA-Z0-9_$]+)\.getAllProgress\(\)/.exec(patchedCode);
-const mNav = /([a-zA-Z0-9_$]+)\.setTrap\(this\.nextEpisodeOverlay\)/.exec(patchedCode);
+const mNav = /([a-zA-Z0-9_$]+)\.(?:setTrap|prender)\(this\.nextEpisodeOverlay\)/.exec(patchedCode);
 
 if (!mBoot || !mState || !mCat || !mPrefs || !mNav) {
   console.error("FAIL: Could not locate core minified symbols in adapted saimo-tv.js");
@@ -476,6 +477,7 @@ function testOtaLoaderScenario(name, { xhrResponder, scriptBehavior, initialBadT
   });
   vm.runInContext(patchedCode, env38.ctx);
   if (!env38.ctx.__saimoTVIniciado) throw new Error("Failed Chromium 38 boot!");
+  if (env38.doc._byId && env38.doc._byId["tv-antiga"]) throw new Error("O app mostrou 'Esta TV usa outra versão do Saimo TV' no Chromium 38!");
   const tr = env38.doc.body.style.transform;
   const playRet = env38.doc._byId["tv-video"].play();
   if (!tr.includes("scale(0.666667,0.666667)")) throw new Error("Bad scale transform: " + tr);
@@ -675,7 +677,13 @@ function testOtaLoaderScenario(name, { xhrResponder, scriptBehavior, initialBadT
     console.log("  PASS Cache dos arquivos de letra (1 download para 2 aberturas)");
   }
 
-  if (!isDegraded("ondemand_catalog_pagination")) {
+  if (isNative("ondemand_catalog_pagination")) {
+    const ondemand = app.screens.get("ondemand");
+    if (typeof ondemand.porLetra !== "function" || typeof ondemand.fileiraDeLetras !== "function" || !ondemand.filtros || !("letra" in ondemand.filtros)) throw new Error("On Demand nativo sem filtro de letra!");
+    ondemand.porLetra("A");
+    if (ondemand.filtros.letra !== "A") throw new Error("porLetra nativo não filtrou!");
+    console.log("  PASS On Demand: A a Z nativo do Saimo presente e funcionando");
+  } else if (!isDegraded("ondemand_catalog_pagination")) {
     const ondemand = app.screens.get("ondemand");
     if (!ondemand.filtrosBar.querySelector("#filtro-letra")) throw new Error("Missing Letra filter!");
     await B.fetchFichas();
