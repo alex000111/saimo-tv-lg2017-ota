@@ -199,7 +199,8 @@ def detect_symbols(code):
 
     m = re.search(r'\{key:"focusFirstItem",value:function focusFirstItem\(\)\{[^}]+&&([a-zA-Z0-9_$]+)\.focus\(', code)
     if not m:
-        m = re.search(r'([a-zA-Z0-9_$]+)\.setTrap\(this\.nextEpisodeOverlay\)', code)
+        # v3.14+: setTrap/clearTrap viraram prender/soltar.
+        m = re.search(r'([a-zA-Z0-9_$]+)\.(?:setTrap|prender)\(this\.nextEpisodeOverlay\)', code)
     syms["NAV"] = m.group(1) if m else "V"
 
     m = re.search(r'var ([a-zA-Z0-9_$]+)=\{nomeDoAparelho:', code)
@@ -988,6 +989,26 @@ def patch_js_code(code, polyfill_header, app_version="3.5.6", ota_build=1, stric
     run_patch("assets_urls", 1, _p_assets, hints=["Roboto-Regular.ttf", "fundo.jpg"])
 
     # 2. Separate html & body for GPU transform: scale(sx, sy) on 1280x720 webOS 3.5 viewport
+    # v3.14+: o Saimo mostra "Esta TV usa outra versão" em webOS com Chromium < 68 e não
+    # abre o app, a menos que window.SAIMO_LG_ANTIGA esteja ligado. Não ligamos a flag,
+    # porque ela também troca o serviço luna para ".webos3", que este pacote não tem.
+    # Só desligamos a checagem.
+    def _p_lg_antiga_bloqueio():
+        nonlocal code
+        if "SAIMO_LG_ANTIGA)return!1" not in code:
+            return ("native", "versão sem bloqueio de LG antiga")
+        code, n = re.subn(
+            r'(function [a-zA-Z0-9_$]+\(\)\{)([^{}]{0,200}window\.SAIMO_LG_ANTIGA\)return!1;)',
+            r'\1return!1;\2',
+            code,
+            count=1,
+        )
+        if n != 1:
+            raise PatchError("lg_antiga_bloqueio", "Falha ao desligar o aviso 'Esta TV usa outra versão'!", tier=1, hints=["SAIMO_LG_ANTIGA", "tv-antiga"])
+        print("[OK] Aviso 'Esta TV usa outra versão do Saimo TV' desligado (LG 2017 roda este pacote).")
+        return ("ok", "checagem de LG antiga desligada")
+    run_patch("lg_antiga_bloqueio", 1, _p_lg_antiga_bloqueio, hints=["SAIMO_LG_ANTIGA", "tv-antiga"])
+
     def _p_layout_css():
         nonlocal code
         target_css = "body,html{width:1920px;height:1080px;overflow:hidden;"
@@ -1827,6 +1848,11 @@ def patch_js_code(code, polyfill_header, app_version="3.5.6", ota_build=1, stric
     # 10. Full 50,000+ Catalog Pagination & Letra A-Z filter in OnDemandScreen + Search cap + Addon/TMDB discovery
     def _p_ondemand_catalog():
         nonlocal code
+        # v3.14+: o próprio Saimo passou a ter o catálogo de A a Z (porLetra/fileiraDeLetras,
+        # filtros com letra e lista sem o limite de 240). Não duplicamos por cima.
+        if '{key:"porLetra"' in code and '{key:"fileiraDeLetras"' in code:
+            print("[OK] On Demand: A a Z e catálogo completo já são nativos do Saimo (patch dispensado).")
+            return ("native", "A a Z nativo (porLetra/fileiraDeLetras)")
         code, n_f1 = re.subn(
             r'(' + re.escape(DP) + r'\(this,"filtros",\{genero:"",)',
             r'\1letra:"",',
