@@ -1250,7 +1250,22 @@ def patch_js_code(code, polyfill_header, app_version="3.5.6", ota_build=1, stric
                     break
             keys_ok = True
             print("[OK] Controle do Player v3.5.6+ aprimorado (Baixo -> menu direto, Cima/Voltar -> fecha barra).")
-        return ("ok" if (n or keys_ok) else "skipped_noop", f"timer={bool(n)}, keys={keys_ok}")
+        # v3.17: o Voltar do player passou a sair direto para a ficha, mesmo com o menu (OSD)
+        # aberto. Na LG, o primeiro Voltar fecha o menu e o segundo sai, como antes.
+        back_ok = False
+        mv = re.search(r'([a-zA-Z0-9_$]+)=this\.osd\.isVisible\(\)', code)
+        if mv:
+            ini = mv.start()
+            trecho = code[ini:ini + 4000]
+            trecho2, nb = re.subn(
+                r'([a-zA-Z0-9_$]+)&&\(([a-zA-Z0-9_$]+)\.preventDefault\(\),\2\.stopImmediatePropagation\(\),([a-zA-Z0-9_$]+)\.setScreen\("ficha"\)\)',
+                lambda m: f'{m.group(1)}&&({m.group(2)}.preventDefault(),{m.group(2)}.stopImmediatePropagation(),{mv.group(1)}?this.osd.hide():{m.group(3)}.setScreen("ficha"))',
+                trecho, count=1)
+            if nb:
+                code = code[:ini] + trecho2 + code[ini + 4000:]
+                back_ok = True
+                print("[OK] Player: Voltar fecha o menu antes de sair do vídeo.")
+        return ("ok" if (n or keys_ok or back_ok) else "skipped_noop", f"timer={bool(n)}, keys={keys_ok}, voltar={back_ok}")
     run_patch("player_osd_keys", 2, _p_player_osd, hints=["hideTimer", "focusSeekbar", "focusFirstButton"])
 
     # 6. Hide empty subtitle overlay (#tv-sub-overlay / subTextoEl — supports v3.5.6–3.5.10 AND v3.5.12+ native subTextoEl!)
@@ -1494,22 +1509,22 @@ def patch_js_code(code, polyfill_header, app_version="3.5.6", ota_build=1, stric
             r'([a-zA-Z0-9_$]+)=\4\.value;'
             r'([a-zA-Z0-9_$]+)=\5\.substring\(\5\.indexOf\("="\)\+1\)\.split\(","\)(.*?);'
             r'\1\.push\.apply\(\1,_toConsumableArray\(\6\)\);'
-            r'\}\}catch\(err\)\{\2\.e\(err\);\}finally\{\2\.f\(\);\}return (_context\d+)\.a\(2,\(e\.sources=\1,\1\)\);'
+            r'\}\}catch\(err\)\{\2\.e\(err\);\}finally\{\2\.f\(\);\}return (_context\d+)\.a\(2,\(([a-zA-Z0-9_$]+)\.sources=\1,\1\)\);'
         )
         code, n_mr = re.subn(
             mov_res_v359_pat,
             lambda m: (
-                f'{m.group(1)}=[];e.sourceTags=e.sourceTags||{{}};'
+                f'{m.group(1)}=[];{m.group(9)}.sourceTags={m.group(9)}.sourceTags||{{}};'
                 f'{m.group(2)}=_createForOfIteratorHelper({m.group(3)});'
                 f'try{{for({m.group(2)}.s();!({m.group(4)}={m.group(2)}.n()).done;){{'
                 f'{m.group(5)}={m.group(4)}.value;'
                 f'var _mTag={m.group(5)}.substring(0,{m.group(5)}.indexOf("=")).trim().toLowerCase();'
                 f'{m.group(6)}={m.group(5)}.substring({m.group(5)}.indexOf("=")+1).split(","){m.group(7)};'
-                f'if(_mTag){m.group(6)}.forEach(function(_u){{e.sourceTags[_u]=_mTag;}});'
+                f'if(_mTag){m.group(6)}.forEach(function(_u){{{m.group(9)}.sourceTags[_u]=_mTag;}});'
                 f'{m.group(1)}.push.apply({m.group(1)},_toConsumableArray({m.group(6)}));'
                 f'}}}}catch(err){{{m.group(2)}.e(err);}}finally{{{m.group(2)}.f();}}'
-                f'{m.group(1)}=window.__saimoSortSources({m.group(1)},e.sourceTags,({EE}.getPrefs().versaoAudio||"dub"));'
-                f'return {m.group(8)}.a(2,(e.sources={m.group(1)},{m.group(1)}));'
+                f'{m.group(1)}=window.__saimoSortSources({m.group(1)},{m.group(9)}.sourceTags,({EE}.getPrefs().versaoAudio||"dub"));'
+                f'return {m.group(8)}.a(2,({m.group(9)}.sources={m.group(1)},{m.group(1)}));'
             ),
             code,
             count=1
@@ -1526,10 +1541,10 @@ def patch_js_code(code, polyfill_header, app_version="3.5.6", ota_build=1, stric
             raise PatchError("dub_leg_support", "Falha ao adaptar resolveMovieSources (dub/leg)!", tier=2, hints=["resolveMovieSources"])
 
         # Parse col[2] (dub/leg) in resolveSeriesEpisodes
-        ser_res_pat = r'([a-zA-Z0-9_$]+)=parseInt\(([a-zA-Z0-9_$]+)\[0\]\.trim\(\),10\)\|\|1,([a-zA-Z0-9_$]+)=parseInt\(\2\[1\]\.trim\(\),10\)\|\|1,([a-zA-Z0-9_$]+)=\2\[3\]\.split\(","\),([a-zA-Z0-9_$]+)=\[\];(_iterator\d+)=_createForOfIteratorHelper\(\4\);try\{for\(\6\.s\(\);!\((_step\d+)=\6\.n\(\)\)\.done;\)\{([a-zA-Z0-9_$]+)=\7\.value;([a-zA-Z0-9_$]+)=this\.montarUrl\(\8,t\);\9&&\5\.push\(\9\);\}\}catch\(err\)\{\6\.e\(err\);\}finally\{\6\.f\(\);\}([a-zA-Z0-9_$]+)\.has\(\1\)\|\|\10\.set\(\1,new Map\(\)\),\10\.get\(\1\)\.has\(\3\)\?\([a-zA-Z0-9_$]+=\10\.get\(\1\)\.get\(\3\)\.sources\)\.push\.apply\([a-zA-Z0-9_$]+,\5\):\10\.get\(\1\)\.set\(\3,\{title:"Epis\\xF3dio "\.concat\(\3\),sources:\5\}\);'
+        ser_res_pat = r'([a-zA-Z0-9_$]+)=parseInt\(([a-zA-Z0-9_$]+)\[0\]\.trim\(\),10\)\|\|1,([a-zA-Z0-9_$]+)=parseInt\(\2\[1\]\.trim\(\),10\)\|\|1,([a-zA-Z0-9_$]+)=\2\[3\]\.split\(","\),([a-zA-Z0-9_$]+)=\[\];(_iterator\d+)=_createForOfIteratorHelper\(\4\);try\{for\(\6\.s\(\);!\((_step\d+)=\6\.n\(\)\)\.done;\)\{([a-zA-Z0-9_$]+)=\7\.value;([a-zA-Z0-9_$]+)=this\.montarUrl\(\8,([a-zA-Z0-9_$]+)\);\9&&\5\.push\(\9\);\}\}catch\(err\)\{\6\.e\(err\);\}finally\{\6\.f\(\);\}([a-zA-Z0-9_$]+)\.has\(\1\)\|\|\11\.set\(\1,new Map\(\)\),\11\.get\(\1\)\.has\(\3\)\?\([a-zA-Z0-9_$]+=\11\.get\(\1\)\.get\(\3\)\.sources\)\.push\.apply\([a-zA-Z0-9_$]+,\5\):\11\.get\(\1\)\.set\(\3,\{title:"Epis\\xF3dio "\.concat\(\3\),sources:\5\}\);'
         code, n_sr = re.subn(
             ser_res_pat,
-            r'\1=parseInt(\2[0].trim(),10)||1,\3=parseInt(\2[1].trim(),10)||1;var _epVTag=(\2[2]||"").trim().toLowerCase();\4=\2[3].split(","),\5=[];\6=_createForOfIteratorHelper(\4);try{for(\6.s();!(\7=\6.n()).done;){\8=\7.value;\9=this.montarUrl(\8,t);\9&&\5.push(\9);}}catch(err){\6.e(err);}finally{\6.f();}\10.has(\1)||\10.set(\1,new Map());if(\10.get(\1).has(\3)){var _exEp=\10.get(\1).get(\3);_exEp.sourceTags=_exEp.sourceTags||{};\5.forEach(function(_u){_exEp.sources.push(_u);if(_epVTag)_exEp.sourceTags[_u]=_epVTag;});}else{var _stMap={};\5.forEach(function(_u){if(_epVTag)_stMap[_u]=_epVTag;});\10.get(\1).set(\3,{title:"Epis\\xF3dio ".concat(\3),sources:\5,sourceTags:_stMap});}',
+            r'\1=parseInt(\2[0].trim(),10)||1,\3=parseInt(\2[1].trim(),10)||1;var _epVTag=(\2[2]||"").trim().toLowerCase();\4=\2[3].split(","),\5=[];\6=_createForOfIteratorHelper(\4);try{for(\6.s();!(\7=\6.n()).done;){\8=\7.value;\9=this.montarUrl(\8,\10);\9&&\5.push(\9);}}catch(err){\6.e(err);}finally{\6.f();}\11.has(\1)||\11.set(\1,new Map());if(\11.get(\1).has(\3)){var _exEp=\11.get(\1).get(\3);_exEp.sourceTags=_exEp.sourceTags||{};\5.forEach(function(_u){_exEp.sources.push(_u);if(_epVTag)_exEp.sourceTags[_u]=_epVTag;});}else{var _stMap={};\5.forEach(function(_u){if(_epVTag)_stMap[_u]=_epVTag;});\11.get(\1).set(\3,{title:"Epis\\xF3dio ".concat(\3),sources:\5,sourceTags:_stMap});}',
             code,
             count=1
         )
@@ -2152,10 +2167,15 @@ def patch_js_code(code, polyfill_header, app_version="3.5.6", ota_build=1, stric
                      "buscarImagensDaTemporada", "indicesDoProgresso", "ligarNavegacao", AD + ".hasStreamAddons()"):
             if need not in orig:
                 raise PatchError("ficha_parallel_load", f"Estrutura de loadFullDetails mudou (falta {need})", tier=2, hints=["loadFullDetails", need])
-        m_cast = re.search(r'(e\.cast&&e\.cast\.length>0&&\(this\.castRail\.getElement\(\)\.style\.display="block",this\.castRail\.setCards\(.*?\)\)),(?:this\.ligarNavegacao\(\),)?this\.renderSimilarTitles\(e\)', orig)
+        # v3.17: o parâmetro do item mudou de "e" para "t"; descobre o nome em vez de supor.
+        m_par = re.match(r'\{key:"loadFullDetails",value:function loadFullDetails\(([a-zA-Z0-9_$]+)\)', orig)
+        P = m_par.group(1) if m_par else "e"
+        Pq = re.escape(P)
+        m_cast = re.search(r'(' + Pq + r'\.cast&&' + Pq + r'\.cast\.length>0&&\(this\.castRail\.getElement\(\)\.style\.display="block",this\.castRail\.setCards\(.*?\)\)),(?:this\.ligarNavegacao\(\),)?this\.renderSimilarTitles\(' + Pq + r'\)', orig)
         if not m_cast:
             raise PatchError("ficha_parallel_load", "Trecho do elenco não encontrado em loadFullDetails", tier=2, hints=["castRail", "renderSimilarTitles"])
         cast_js = m_cast.group(1)
+        somar = "somarOutrasListas" in orig
         new_method = (
             '{key:"loadFullDetails",value:function loadFullDetails(e){'
             'var _t=this;'
@@ -2167,7 +2187,7 @@ def patch_js_code(code, polyfill_header, app_version="3.5.6", ota_build=1, stric
             '_t.renderActionButtons(e);'
             f'if(idx>=0)setTimeout(function(){{if(!_ok())return;var el=_t.actionsContainer.children[idx];el&&{W}.focus(el);}},40);'
             '};'
-            'var _elenco=function(){' + cast_js + ';};'
+            'var _elenco=function(){' + ('' if P == 'e' else 'var ' + P + '=e;') + cast_js + ';};'
             # Linha de diagnóstico da ficha (só aparece quando algo falha)
             'var _D=window.__saimoDiag||{net:[],err:[]};_D.wrap&&_D.wrap();_D.mark&&_D.mark("detalhes: in\\xEDcio "+e.title);var _t0=Date.now();var _info={tmdb:"aguardando",ep:"",ad:""};'
             'var _seg=function(ms){return(ms/1e3).toFixed(1).replace(".",",")+" s";};'
@@ -2205,7 +2225,7 @@ def patch_js_code(code, polyfill_header, app_version="3.5.6", ota_build=1, stric
             '.then(function(){if(!_ok())return;_dbg(!1);'
             'e.overview&&(_t.synopsisEl.textContent=e.overview),e.backdrop&&_t.backdropEl.src!==e.backdrop&&(_t.backdropEl.src=e.backdrop);'
             '_t.currentSeasonIdx=_t.indicesDoProgresso(e)[0];_t.renderSeasonsAndEpisodes(e);_t.buscarImagensDaTemporada(e,_t.currentSeasonIdx);'
-            '_botoes();_t.ligarNavegacao();_dbg(!1);}).catch(function(x){_log(x);_info.ep+=" \xB7 falha: "+(x&&x.message?x.message:x);_dbg(!0);});'
+            '_botoes();_t.ligarNavegacao();' + ('typeof _t.somarOutrasListas==="function"&&_t.somarOutrasListas(e);' if somar else '') + '_dbg(!1);}).catch(function(x){_log(x);_info.ep+=" \xB7 falha: "+(x&&x.message?x.message:x);_dbg(!0);});'
             '}'
             # Filmes: fontes das listas em paralelo com o TMDB -> botões (Dublado/Legendado) assim que chegam
             f'var pS=Promise.resolve().then(function(){{return {H}.resolveMovieSources(e);}}).catch(function(x){{_log(x);return e.sources||[];}});'
@@ -2224,6 +2244,7 @@ def patch_js_code(code, polyfill_header, app_version="3.5.6", ota_build=1, stric
             'if(_ok()&&st.length>0)_botoes();_dbg(!1);'
             '});}).catch(_log);'
             'pT.then(function(){_dbg(!1);});'
+            + ('pA.then(function(){if(_ok()&&typeof _t.somarOutrasListas==="function")_t.somarOutrasListas(e);});' if somar else '') +
             'return Promise.all([pT,pL,pA]);'
             '}}'
         )
