@@ -1,12 +1,12 @@
 {
-  "version": "3.15.2",
+  "version": "3.17.0",
   "build": 1,
-  "tag": "v3.15.2-b1",
+  "tag": "v3.17.0-b1",
   "file": "saimo-tv.js",
-  "sha256": "b687da4f30c64b4b44608003a36ed60fdadffe0f9f27da0c5d50b2e210dbab56",
-  "size": 1715357,
-  "officialSha256": "595f0147573d1fbb6d4ab4e831105820f8ef8de6a31c1a24824dd50641b226e3",
-  "updatedAt": "2026-12-28T01:52:41Z",
+  "sha256": "def2aaa002ffa82fcdbc38dcde4cb09f36524b9a85c9a8a17b05c05cbe8eb099",
+  "size": 1750532,
+  "officialSha256": "9b8d69579ff48c4724e9cc7f42b519ea63d78c00a42a4bc58e91f6a9bf227f7d",
+  "updatedAt": "2026-12-28T23:16:23Z",
   "repo": "alex000111/saimo-tv-lg2017-ota",
-  "notes": "- **TV Box e celular com Android 7.0**: as listas voltaram a abrir. O certificado delas mudou em 15/12 e o Android 7.0 não entendia o novo (erro \"SSLProtocolException\"). O app agora leva a própria conexão segura para esses aparelhos, com a mesma proteção. Instale por cima: não precisa apagar nada nem trocar de aparelho.\n- **Avisar de versão nova (todos os apps)**: nova opção em Ajustes. Desligada, o app não mostra mais as mensagens de atualização; a versão nova só aparece quando você tocar em Procurar atualização.\n- **Samsung e LG**: Ajustes ganhou \"Procurar atualização\".\n- **iPhone**: a pergunta \"Quem está assistindo?\" não some mais quando há versão nova.\n- **Verificar conexão**: não acusa mais bloqueio da Cloudflare quando ela só pediu uma verificação.\n- **Windows**: \"Procurar atualização\" acha a versão nova mesmo depois de tocar em Depois."
+  "notes": "- Avisos do Saimo: novidades e avisos importantes agora aparecem num cartão no alto da tela, em todos os apps e no site. Ele some sozinho, não atrapalha o controle remoto, espera o vídeo terminar e não aparece no perfil Kids.\n- Rádios: estações fora do ar saíram da lista."
 }
