@@ -1,12 +1,12 @@
 {
-  "version": "3.17.0",
+  "version": "3.17.1",
   "build": 1,
-  "tag": "v3.17.0-b1",
+  "tag": "v3.17.1-b1",
   "file": "saimo-tv.js",
-  "sha256": "def2aaa002ffa82fcdbc38dcde4cb09f36524b9a85c9a8a17b05c05cbe8eb099",
-  "size": 1750532,
-  "officialSha256": "9b8d69579ff48c4724e9cc7f42b519ea63d78c00a42a4bc58e91f6a9bf227f7d",
-  "updatedAt": "2026-12-28T23:16:23Z",
+  "sha256": "bcefee76f5271d6061c9abca6677ae9a2ca14e3619df3cad7f249fd2266e244f",
+  "size": 1754040,
+  "officialSha256": "e55b0af86d1cbf4ccf37c9e3444922494500a9f80c2626868892d27e7a5d5838",
+  "updatedAt": "2026-12-29T14:19:59Z",
   "repo": "alex000111/saimo-tv-lg2017-ota",
-  "notes": "- Avisos do Saimo: novidades e avisos importantes agora aparecem num cartão no alto da tela, em todos os apps e no site. Ele some sozinho, não atrapalha o controle remoto, espera o vídeo terminar e não aparece no perfil Kids.\n- Rádios: estações fora do ar saíram da lista."
+  "notes": "- Endereço do padrão Saimo colado no campo da lista M3U: o app percebe, avisa e abre o campo certo já preenchido, em todos os apps e no site.\n- LG: o app normal não manda mais baixar a \"LG antiga\". Ele abre em todas as TVs, de 2016 em diante; a \"LG antiga\" fica como opção mais leve.\n- Fire TV novo (Vega): Início completo (continuar assistindo, canais, favoritos e destaques), tela de Eventos com os jogos e o placar, e a busca volta a achar filmes e séries.\n- Fire TV novo (Vega): VOLTAR no On Demand e nas outras telas leva ao Início, em vez de fechar o app, e trocar de canal não acumula mais memória.\n- Celular Android: o botão do Saimo Connect na tela pode ser escondido em Ajustes > Geral. Ele vem ligado, e o controle da TV continua em Mais.\n- Site: o próximo episódio começa sozinho no fim, como nos apps. Dá para desligar nos ajustes.\n- Rádios: entrou a Rio Vermelho FM.\n- Suporte: toda mensagem agora leva a versão do app e o aparelho, para a resposta sair mais rápido."
 }
