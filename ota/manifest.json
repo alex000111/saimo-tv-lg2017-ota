@@ -1,12 +1,12 @@
 {
-  "version": "3.17.2",
+  "version": "3.17.3",
   "build": 1,
-  "tag": "v3.17.2-b1",
+  "tag": "v3.17.3-b1",
   "file": "saimo-tv.js",
-  "sha256": "b9c9e5af2ce11b98b8774a319694b65564e2832999341e45e22cefa353a2364d",
+  "sha256": "ba89cf91791dde4c04957b818eb36d9b94dd0b0ed7b0a1c601788a2e4af25154",
   "size": 1754494,
-  "officialSha256": "fc1c2142ebfb7c0c920f814d04bcae9e3a89d88ccf21f4280665adb55884773d",
-  "updatedAt": "2026-12-29T21:58:44Z",
+  "officialSha256": "1c2b29d4967cfe06e828fe113ff6584708578d3042ad906c5a76b1e455403edd",
+  "updatedAt": "2026-12-30T02:29:35Z",
   "repo": "alex000111/saimo-tv-lg2017-ota",
-  "notes": "- Windows: instalador novo, no formato MSI do próprio Windows. O anterior era acusado como vírus por alguns antivírus, embora o app dentro dele estivesse limpo.\n- Windows: agora você escolhe entre o instalador e o zip, no site e no aviso de atualização do app. \"Atualizar agora\" continua valendo.\n- Site: o link do zip do Windows baixava o instalador. Corrigido, e há o atalho saimo-tv.com.br/windows-zip.\n- TV Box e celular Android: a imagem do tema sempre cabe na tela, e o filme em destaque se mistura ao fundo do tema.\n- Samsung e LG: o logo volta a aparecer na tela de carregando.\n- Temas: Aurora Neon 3.0.0 e o novo Intergaláctico estão na galeria."
+  "notes": "- TV Box e celular Android: \"Sincronizar agora\" volta a funcionar, e as listas da conta aparecem na hora, sem precisar fechar e abrir o app.\n- Fire TV novo (Vega): a página do filme mostra classificação, sinopse, direção, elenco e títulos parecidos. OK num ator mostra o que há dele no catálogo.\n- Fire TV novo (Vega): busca com teclado à esquerda e resultados à direita enquanto você digita, sem depender de acento, hífen ou maiúscula.\n- Fire TV novo (Vega): botões de idioma, legenda e qualidade no player, quando o vídeo oferece essas opções.\n- Fire TV novo (Vega): capas em pé e menores no Início, e o On Demand abre na hora.\n- Fire TV novo (Vega): as rádios voltam a tocar, o canal escolhido abre na praça certa e a imagem do canal anterior não fica mais presa.\n- Fire TV novo (Vega): o controle entra nas janelas da Conta, do celular e do Suporte.\n- Catálogo, em todos os apps: capas e vídeos trocados entre filmes de mesmo nome corrigidos, e cerca de 730 filmes que estavam escondidos voltaram."
 }
