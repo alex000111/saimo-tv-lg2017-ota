@@ -1,12 +1,17 @@
 {
-  "version": "3.17.3",
+  "version": "3.18.0",
   "build": 1,
-  "tag": "v3.17.3-b1",
+  "tag": "v3.18.0-b1",
   "file": "saimo-tv.js",
-  "sha256": "ba89cf91791dde4c04957b818eb36d9b94dd0b0ed7b0a1c601788a2e4af25154",
-  "size": 1754494,
-  "officialSha256": "1c2b29d4967cfe06e828fe113ff6584708578d3042ad906c5a76b1e455403edd",
-  "updatedAt": "2026-12-30T02:29:35Z",
+  "sha256": "c29fab58a3690c27488b6a5ff2538293df153c8240121643b553be65a5c02048",
+  "size": 1775071,
+  "officialSha256": "b4b7725bc4b5b54a4ded88bebdc046fb161e6f2c8141560a7331c63207cc48c5",
+  "updatedAt": "2026-12-31T00:51:27Z",
   "repo": "alex000111/saimo-tv-lg2017-ota",
-  "notes": "- TV Box e celular Android: \"Sincronizar agora\" volta a funcionar, e as listas da conta aparecem na hora, sem precisar fechar e abrir o app.\n- Fire TV novo (Vega): a página do filme mostra classificação, sinopse, direção, elenco e títulos parecidos. OK num ator mostra o que há dele no catálogo.\n- Fire TV novo (Vega): busca com teclado à esquerda e resultados à direita enquanto você digita, sem depender de acento, hífen ou maiúscula.\n- Fire TV novo (Vega): botões de idioma, legenda e qualidade no player, quando o vídeo oferece essas opções.\n- Fire TV novo (Vega): capas em pé e menores no Início, e o On Demand abre na hora.\n- Fire TV novo (Vega): as rádios voltam a tocar, o canal escolhido abre na praça certa e a imagem do canal anterior não fica mais presa.\n- Fire TV novo (Vega): o controle entra nas janelas da Conta, do celular e do Suporte.\n- Catálogo, em todos os apps: capas e vídeos trocados entre filmes de mesmo nome corrigidos, e cerca de 730 filmes que estavam escondidos voltaram."
+  "notes": "- Em todos os apps e no site: canal ao vivo não congela mais quando uma conexão da internet fica muda. O app pede o mesmo trecho de novo antes de a imagem parar, e o canal também abre mais rápido nesse caso.\n- Roku: canal com uma fonte só não cai mais em \"fora do ar\" com um tropeço da internet. O app abre o canal de novo sozinho.\n- Marcar como visto sem abrir o vídeo, em todos os apps e no site: segure o OK (ou o dedo) na capa, ou use o botão \"Visto\" na página do título.\n- Dá para marcar vários de uma vez: escolha \"Marcar vários\" e toque em cada capa. Em série, marque o episódio, a temporada ou a série inteira.\n- Quem já viu alguns episódios em outro lugar: marque até onde viu, e \"Assistir\" abre no próximo.\n- Roku: \"Continuar assistindo\" agora acompanha o que você viu nos outros aparelhos.\n- Celular: botão × para esconder os jogos do Ao vivo. A aba Mais mostra de novo.\n- Fire TV novo (Vega): o app não vai ficando pesado com o tempo e não fecha mais sozinho.\n- Novelinhas: saem do menu enquanto a fonte delas está fora do ar, e voltam sozinhas.",
+  "degradedPatches": [
+    "player_timestamp_isolation",
+    "dub_leg_support",
+    "ficha_parallel_load"
+  ]
 }
