@@ -1,17 +1,12 @@
 {
-  "version": "3.18.0",
+  "version": "3.18.1",
   "build": 1,
-  "tag": "v3.18.0-b1",
+  "tag": "v3.18.1-b1",
   "file": "saimo-tv.js",
-  "sha256": "c29fab58a3690c27488b6a5ff2538293df153c8240121643b553be65a5c02048",
-  "size": 1775071,
-  "officialSha256": "b4b7725bc4b5b54a4ded88bebdc046fb161e6f2c8141560a7331c63207cc48c5",
-  "updatedAt": "2026-12-31T00:51:27Z",
+  "sha256": "56c9ae00b9c351631a56d5234322980eb3c672287a7ebb0ec99bcab248d9d1ab",
+  "size": 1782859,
+  "officialSha256": "8123646eaf6c32b13dc9fb90a2c106ca76541a5c00c9feda75da5eb5603fde88",
+  "updatedAt": "2026-12-31T08:24:14Z",
   "repo": "alex000111/saimo-tv-lg2017-ota",
-  "notes": "- Em todos os apps e no site: canal ao vivo não congela mais quando uma conexão da internet fica muda. O app pede o mesmo trecho de novo antes de a imagem parar, e o canal também abre mais rápido nesse caso.\n- Roku: canal com uma fonte só não cai mais em \"fora do ar\" com um tropeço da internet. O app abre o canal de novo sozinho.\n- Marcar como visto sem abrir o vídeo, em todos os apps e no site: segure o OK (ou o dedo) na capa, ou use o botão \"Visto\" na página do título.\n- Dá para marcar vários de uma vez: escolha \"Marcar vários\" e toque em cada capa. Em série, marque o episódio, a temporada ou a série inteira.\n- Quem já viu alguns episódios em outro lugar: marque até onde viu, e \"Assistir\" abre no próximo.\n- Roku: \"Continuar assistindo\" agora acompanha o que você viu nos outros aparelhos.\n- Celular: botão × para esconder os jogos do Ao vivo. A aba Mais mostra de novo.\n- Fire TV novo (Vega): o app não vai ficando pesado com o tempo e não fecha mais sozinho.\n- Novelinhas: saem do menu enquanto a fonte delas está fora do ar, e voltam sozinhas.",
-  "degradedPatches": [
-    "player_timestamp_isolation",
-    "dub_leg_support",
-    "ficha_parallel_load"
-  ]
+  "notes": "- Roku: a ordem A–Z do On Demand agora mostra todos os títulos. Antes parava nos 300 primeiros e nem chegava na letra A.\n- Roku: fileira \"Ir para a letra\" na ordem A–Z. Escolha a letra e vá direto; VOLTAR no meio da lista leva às letras de novo.\n- Roku: os outros filtros (gênero, ano, nota, coleção) também mostram o resultado inteiro.\n- TV Box, celular, iPhone, Windows, Linux, Mac, Roku, Samsung e LG: a tela de boas-vindas explica melhor o que dá para usar sem conta."
 }
