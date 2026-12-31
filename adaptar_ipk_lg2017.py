@@ -1337,7 +1337,8 @@ def patch_js_code(code, polyfill_header, app_version="3.5.6", ota_build=1, stric
             1
         )
         # Patch resume case (store playingVod, reset currentTime before seek check, seek(0) if no own progress)
-        case21_pat = r'(case \d+:[a-zA-Z0-9_$]+\.esconder\(\);)(.*?)(this\.player\.seek\([a-zA-Z0-9_$]+\.position\)\)),this\.isPlaying=!0,this\.startProgressTracker\(\);'
+        # v3.18: depois do startProgressTracker() o Saimo continua a expressão (",this.ritmo.zerar()...")
+        case21_pat = r'(case \d+:[a-zA-Z0-9_$]+\.esconder\(\);)(.*?)(this\.player\.seek\([a-zA-Z0-9_$]+\.position\)\)),this\.isPlaying=!0,this\.startProgressTracker\(\)([;,])'
         m21 = re.search(case21_pat, code)
         if not m21:
             raise PatchError("player_timestamp_isolation", "Falha ao encontrar bloco de retomada do PlayerScreen!", tier=2, hints=["startProgressTracker", "player.seek"])
@@ -1351,15 +1352,16 @@ def patch_js_code(code, polyfill_header, app_version="3.5.6", ota_build=1, stric
             + m21.group(2)
             + m21.group(3).replace('this.player.seek(', '(_didSeek=!0,this.player.seek(') + ')'
             + ';if(!_didSeek){try{if(this.player.getCurrentTime()>5)this.player.seek(0);}catch(_sk){}}'
-            + 'this.isPlaying=!0,this.startProgressTracker();'
+            + 'this.isPlaying=!0,this.startProgressTracker()' + m21.group(4)
         ) + code[m21.end():]
 
         # Patch PlayerScreen.leave() to clear playingVod & currentTime AFTER saving progress
         # v3.8+: o oficial passou a zerar o timer (this.saveProgressTimer=void 0) entre clearInterval e saveCurrentProgress
-        leave_pat = r'(clearInterval\(this\.saveProgressTimer\),(?:this\.saveProgressTimer=(?:void 0|null|undefined),)?this\.saveCurrentProgress\(\),)(this\.player\.stop\(\))'
+        # v3.18: outros clearInterval (ex.: this.ritmoTimer) podem vir entre os dois
+        leave_pat = r'(clearInterval\(this\.saveProgressTimer\),(?:clearInterval\(this\.[a-zA-Z0-9_$]+\),)*(?:this\.saveProgressTimer=(?:void 0|null|undefined),)?this\.saveCurrentProgress\(\),)(this\.player\.stop\(\))'
         code, n_lv = re.subn(
             leave_pat,
-            r'clearInterval(this.saveProgressTimer),this.saveProgressTimer=null,this.saveCurrentProgress(),this.playingVod=null,this.currentTime=0,this.duration=0,this.isPlaying=!1,\2',
+            r'\1this.playingVod=null,this.currentTime=0,this.duration=0,this.isPlaying=!1,\2',
             code,
             count=1
         )
@@ -1507,7 +1509,8 @@ def patch_js_code(code, polyfill_header, app_version="3.5.6", ota_build=1, stric
             r'([a-zA-Z0-9_$]+)=\[\];(_iterator\d+)=_createForOfIteratorHelper\(([a-zA-Z0-9_$]+)\);'
             r'try\{for\(\2\.s\(\);!\((_step\d+)=\2\.n\(\)\)\.done;\)\{'
             r'([a-zA-Z0-9_$]+)=\4\.value;'
-            r'([a-zA-Z0-9_$]+)=\5\.substring\(\5\.indexOf\("="\)\+1\)\.split\(","\)(.*?);'
+            # v3.18: entre "g=..." e "p.push" o Saimo pôs um laço que marca a versão (sem ";" antes do push)
+            r'([a-zA-Z0-9_$]+)=\5\.substring\(\5\.indexOf\("="\)\+1\)\.split\(","\)(.*?);?'
             r'\1\.push\.apply\(\1,_toConsumableArray\(\6\)\);'
             r'\}\}catch\(err\)\{\2\.e\(err\);\}finally\{\2\.f\(\);\}return (_context\d+)\.a\(2,\(([a-zA-Z0-9_$]+)\.sources=\1,\1\)\);'
         )
@@ -1541,10 +1544,11 @@ def patch_js_code(code, polyfill_header, app_version="3.5.6", ota_build=1, stric
             raise PatchError("dub_leg_support", "Falha ao adaptar resolveMovieSources (dub/leg)!", tier=2, hints=["resolveMovieSources"])
 
         # Parse col[2] (dub/leg) in resolveSeriesEpisodes
-        ser_res_pat = r'([a-zA-Z0-9_$]+)=parseInt\(([a-zA-Z0-9_$]+)\[0\]\.trim\(\),10\)\|\|1,([a-zA-Z0-9_$]+)=parseInt\(\2\[1\]\.trim\(\),10\)\|\|1,([a-zA-Z0-9_$]+)=\2\[3\]\.split\(","\),([a-zA-Z0-9_$]+)=\[\];(_iterator\d+)=_createForOfIteratorHelper\(\4\);try\{for\(\6\.s\(\);!\((_step\d+)=\6\.n\(\)\)\.done;\)\{([a-zA-Z0-9_$]+)=\7\.value;([a-zA-Z0-9_$]+)=this\.montarUrl\(\8,([a-zA-Z0-9_$]+)\);\9&&\5\.push\(\9\);\}\}catch\(err\)\{\6\.e\(err\);\}finally\{\6\.f\(\);\}([a-zA-Z0-9_$]+)\.has\(\1\)\|\|\11\.set\(\1,new Map\(\)\),\11\.get\(\1\)\.has\(\3\)\?\([a-zA-Z0-9_$]+=\11\.get\(\1\)\.get\(\3\)\.sources\)\.push\.apply\([a-zA-Z0-9_$]+,\5\):\11\.get\(\1\)\.set\(\3,\{title:"Epis\\xF3dio "\.concat\(\3\),sources:\5\}\);'
+        # v3.18: o push do episódio pode vir junto com this.versoes.set(...) (versão nativa); mantemos os dois.
+        ser_res_pat = r'([a-zA-Z0-9_$]+)=parseInt\(([a-zA-Z0-9_$]+)\[0\]\.trim\(\),10\)\|\|1,([a-zA-Z0-9_$]+)=parseInt\(\2\[1\]\.trim\(\),10\)\|\|1,([a-zA-Z0-9_$]+)=\2\[3\]\.split\(","\),([a-zA-Z0-9_$]+)=\[\];(_iterator\d+)=_createForOfIteratorHelper\(\4\);try\{for\(\6\.s\(\);!\((_step\d+)=\6\.n\(\)\)\.done;\)\{([a-zA-Z0-9_$]+)=\7\.value;([a-zA-Z0-9_$]+)=this\.montarUrl\(\8,([a-zA-Z0-9_$]+)\);\9&&(\(this\.versoes\.set\([^;]*?\),\5\.push\(\9\)\)|\5\.push\(\9\));\}\}catch\(err\)\{\6\.e\(err\);\}finally\{\6\.f\(\);\}([a-zA-Z0-9_$]+)\.has\(\1\)\|\|\12\.set\(\1,new Map\(\)\),\12\.get\(\1\)\.has\(\3\)\?\([a-zA-Z0-9_$]+=\12\.get\(\1\)\.get\(\3\)\.sources\)\.push\.apply\([a-zA-Z0-9_$]+,\5\):\12\.get\(\1\)\.set\(\3,\{title:"Epis\\xF3dio "\.concat\(\3\),sources:\5\}\);'
         code, n_sr = re.subn(
             ser_res_pat,
-            r'\1=parseInt(\2[0].trim(),10)||1,\3=parseInt(\2[1].trim(),10)||1;var _epVTag=(\2[2]||"").trim().toLowerCase();\4=\2[3].split(","),\5=[];\6=_createForOfIteratorHelper(\4);try{for(\6.s();!(\7=\6.n()).done;){\8=\7.value;\9=this.montarUrl(\8,\10);\9&&\5.push(\9);}}catch(err){\6.e(err);}finally{\6.f();}\11.has(\1)||\11.set(\1,new Map());if(\11.get(\1).has(\3)){var _exEp=\11.get(\1).get(\3);_exEp.sourceTags=_exEp.sourceTags||{};\5.forEach(function(_u){_exEp.sources.push(_u);if(_epVTag)_exEp.sourceTags[_u]=_epVTag;});}else{var _stMap={};\5.forEach(function(_u){if(_epVTag)_stMap[_u]=_epVTag;});\11.get(\1).set(\3,{title:"Epis\\xF3dio ".concat(\3),sources:\5,sourceTags:_stMap});}',
+            r'\1=parseInt(\2[0].trim(),10)||1,\3=parseInt(\2[1].trim(),10)||1;var _epVTag=(\2[2]||"").trim().toLowerCase();\4=\2[3].split(","),\5=[];\6=_createForOfIteratorHelper(\4);try{for(\6.s();!(\7=\6.n()).done;){\8=\7.value;\9=this.montarUrl(\8,\10);\9&&\11;}}catch(err){\6.e(err);}finally{\6.f();}\12.has(\1)||\12.set(\1,new Map());if(\12.get(\1).has(\3)){var _exEp=\12.get(\1).get(\3);_exEp.sourceTags=_exEp.sourceTags||{};\5.forEach(function(_u){_exEp.sources.push(_u);if(_epVTag)_exEp.sourceTags[_u]=_epVTag;});}else{var _stMap={};\5.forEach(function(_u){if(_epVTag)_stMap[_u]=_epVTag;});\12.get(\1).set(\3,{title:"Epis\\xF3dio ".concat(\3),sources:\5,sourceTags:_stMap});}',
             code,
             count=1
         )
@@ -2164,7 +2168,7 @@ def patch_js_code(code, polyfill_header, app_version="3.5.6", ota_build=1, stric
             raise PatchError("ficha_parallel_load", "FichaScreen.loadFullDetails não encontrado!", tier=2, hints=["loadFullDetails", "fetchTMDBDetails"])
         orig = found[2]
         for need in ("resolveMovieSources", "resolveMediaStreams", "renderSimilarTitles", "renderSeasonsAndEpisodes",
-                     "buscarImagensDaTemporada", "indicesDoProgresso", "ligarNavegacao", AD + ".hasStreamAddons()"):
+                     "buscarImagensDaTemporada", "currentSeasonIdx=", "ligarNavegacao", AD + ".hasStreamAddons()"):
             if need not in orig:
                 raise PatchError("ficha_parallel_load", f"Estrutura de loadFullDetails mudou (falta {need})", tier=2, hints=["loadFullDetails", need])
         # v3.17: o parâmetro do item mudou de "e" para "t"; descobre o nome em vez de supor.
@@ -2176,6 +2180,11 @@ def patch_js_code(code, polyfill_header, app_version="3.5.6", ota_build=1, stric
             raise PatchError("ficha_parallel_load", "Trecho do elenco não encontrado em loadFullDetails", tier=2, hints=["castRail", "renderSimilarTitles"])
         cast_js = m_cast.group(1)
         somar = "somarOutrasListas" in orig
+        # v3.18: this.indicesDoProgresso(t) virou uma função solta (ex.: Sr(t)).
+        m_idx = re.search(r'this\.currentSeasonIdx=((?:this\.)?[a-zA-Z0-9_$]+)\(' + Pq + r'\)\[0\]', orig)
+        if not m_idx:
+            raise PatchError("ficha_parallel_load", "Não achei como a ficha escolhe a temporada (indicesDoProgresso)", tier=2, hints=["currentSeasonIdx", "indicesDoProgresso"])
+        idx_fn = m_idx.group(1).replace("this.", "_t.", 1)
         new_method = (
             '{key:"loadFullDetails",value:function loadFullDetails(e){'
             'var _t=this;'
@@ -2224,7 +2233,7 @@ def patch_js_code(code, polyfill_header, app_version="3.5.6", ota_build=1, stric
             f'.then(function(){{if(!_ok())return;if((!e.seasons||e.seasons.length===0)&&{AD}.hasEnabled()){{_info.ad="buscando epis\xF3dios...";return {AD}.resolveSeriesEpisodes(e).then(function(){{_info.ad=(e.seasons&&e.seasons.length?e.seasons.length+" temporada(s)":"nada")+" ("+_seg(Date.now()-_t0)+")";}},function(x){{_info.ad="erro "+(x&&x.message?x.message:x);}});}}if(!{AD}.hasEnabled())_info.ad=_info.ad||"nenhum ativo";}})'
             '.then(function(){if(!_ok())return;_dbg(!1);'
             'e.overview&&(_t.synopsisEl.textContent=e.overview),e.backdrop&&_t.backdropEl.src!==e.backdrop&&(_t.backdropEl.src=e.backdrop);'
-            '_t.currentSeasonIdx=_t.indicesDoProgresso(e)[0];_t.renderSeasonsAndEpisodes(e);_t.buscarImagensDaTemporada(e,_t.currentSeasonIdx);'
+            '_t.currentSeasonIdx=' + idx_fn + '(e)[0];_t.renderSeasonsAndEpisodes(e);_t.buscarImagensDaTemporada(e,_t.currentSeasonIdx);'
             '_botoes();_t.ligarNavegacao();' + ('typeof _t.somarOutrasListas==="function"&&_t.somarOutrasListas(e);' if somar else '') + '_dbg(!1);}).catch(function(x){_log(x);_info.ep+=" \xB7 falha: "+(x&&x.message?x.message:x);_dbg(!0);});'
             '}'
             # Filmes: fontes das listas em paralelo com o TMDB -> botões (Dublado/Legendado) assim que chegam
