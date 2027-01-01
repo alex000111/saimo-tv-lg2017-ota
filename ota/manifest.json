@@ -1,12 +1,12 @@
 {
-  "version": "3.18.1",
+  "version": "3.18.3",
   "build": 1,
-  "tag": "v3.18.1-b1",
+  "tag": "v3.18.3-b1",
   "file": "saimo-tv.js",
-  "sha256": "56c9ae00b9c351631a56d5234322980eb3c672287a7ebb0ec99bcab248d9d1ab",
+  "sha256": "50bd4f72c571eada26a0e761e53f5770f6af9f1d133647859394155e98c1f41e",
   "size": 1782859,
-  "officialSha256": "8123646eaf6c32b13dc9fb90a2c106ca76541a5c00c9feda75da5eb5603fde88",
-  "updatedAt": "2026-12-31T08:24:14Z",
+  "officialSha256": "4dc8841fda0e74f10632e7e9ad3b77e7bab94cac2b0e97f9f4742118f308dde2",
+  "updatedAt": "2027-01-01T04:50:24Z",
   "repo": "alex000111/saimo-tv-lg2017-ota",
-  "notes": "- Roku: a ordem A–Z do On Demand agora mostra todos os títulos. Antes parava nos 300 primeiros e nem chegava na letra A.\n- Roku: fileira \"Ir para a letra\" na ordem A–Z. Escolha a letra e vá direto; VOLTAR no meio da lista leva às letras de novo.\n- Roku: os outros filtros (gênero, ano, nota, coleção) também mostram o resultado inteiro.\n- TV Box, celular, iPhone, Windows, Linux, Mac, Roku, Samsung e LG: a tela de boas-vindas explica melhor o que dá para usar sem conta."
+  "notes": "- Windows: computador sem driver de vídeo completo (erro \"extension to create ES context with wgl is not present\") agora abre, desenhando pelo processador. Com o driver da placa instalado a imagem fica melhor: vale atualizar o driver.\n- TV Box, celular e Mac: filme de addon que abria um site no navegador em vez do vídeo não faz mais isso. Só fontes que tocam no app aparecem."
 }
